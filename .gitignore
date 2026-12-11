@@ -1,0 +1,30 @@
+# The technology stack is TBD. Add stack-specific entries (dependencies,
+# build output, test reports) once it is approved.
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+
+# Operating systems
+.DS_Store
+Thumbs.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+
+# Editors and IDEs
+.vscode/
+.idea/
+*.swp
+*~
+
+# Claude Code personal settings
+.claude/settings.local.json
+CLAUDE.local.md
