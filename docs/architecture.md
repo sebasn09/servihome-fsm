@@ -1,8 +1,9 @@
 # Architecture
 
 **Status:** The preliminary technology stack
-([DEC-001](decisions.md#dec-001-preliminary-technology-stack)) and the architecture
-([DEC-002](decisions.md#dec-002-modular-monolithic-architecture)) are approved. Details marked TBD
+([DEC-001](decisions.md#dec-001-preliminary-technology-stack)), the architecture
+([DEC-002](decisions.md#dec-002-modular-monolithic-architecture)) and the preliminary data model
+([DEC-003](decisions.md#dec-003-preliminary-relational-data-model)) are approved. Details marked TBD
 are not defined yet.
 
 This document describes the approved design. The reasoning behind it is kept in
@@ -57,7 +58,7 @@ PostgreSQL remains a candidate for future operational deployment, subject to eva
 
 - Exact dependency versions: TBD
 - Authentication mechanisms: TBD ([OQ-29](requirements.md#pending-definition-or-approval))
-- Detailed database schemas and endpoint contracts: TBD
+- Physical database schema (see [Data model](#data-model)) and endpoint contracts: TBD
 - Operational deployment infrastructure: TBD
 - Docker and continuous integration configuration: to be implemented in later tasks
 
@@ -196,7 +197,212 @@ The error response format and logging are TBD.
 
 ## Data model
 
-TBD
+This is a preliminary **conceptual** model for the MVP, selected in
+[DEC-003](decisions.md#dec-003-preliminary-relational-data-model). It defines entities, attributes and
+relationships. The **physical** implementation, including exact column types, lengths, indexes and
+migrations, is TBD.
+
+```mermaid
+erDiagram
+    customers ||--o{ service_orders : "has"
+    users |o--o{ service_orders : "is assigned to"
+    service_orders ||--o{ order_history : "has"
+    users ||--o{ order_history : "is responsible for"
+
+    customers {
+        identifier id PK
+        text name
+        text phone
+        text email "optional"
+        datetime created_at
+        datetime updated_at
+    }
+    users {
+        identifier id PK
+        text name
+        text role
+        boolean is_active
+        datetime created_at
+        datetime updated_at
+    }
+    service_orders {
+        identifier id PK
+        text order_number UK
+        identifier customer_id FK
+        text customer_name
+        text contact_phone
+        text contact_email "optional"
+        text municipality
+        text original_address
+        text normalized_address
+        text address_complement "optional"
+        text service_category
+        text description
+        text priority
+        text status
+        identifier technician_id FK "optional"
+        date scheduled_date "optional"
+        time scheduled_start_time "optional"
+        duration estimated_duration "optional"
+        text additional_notes "optional"
+        text completion_notes "optional until completion"
+        datetime created_at
+        datetime updated_at
+    }
+    order_history {
+        identifier id PK
+        identifier order_id FK
+        identifier user_id FK
+        text action
+        structured previous_values
+        structured new_values
+        text reason "optional"
+        datetime created_at
+    }
+```
+
+### Relationships
+
+| Relationship | Cardinality | Foreign key |
+|---|---|---|
+| Customer and service orders | One customer has zero or more orders. Each order belongs to one customer | `service_orders.customer_id` |
+| Technician and service orders | One user is assigned to zero or more orders. Each order has zero or one assigned technician | `service_orders.technician_id` |
+| Service order and history entries | One order has zero or more entries. Each entry belongs to one order | `order_history.order_id` |
+| User and history entries | One user is responsible for zero or more entries. Each entry has one responsible user | `order_history.user_id` |
+
+### Entities
+
+Types are conceptual. "Required" means that the attribute always has a value, and "Optional" means
+that it can be empty.
+
+#### customers
+
+Contact records of the people who request services. Customers are not application users and cannot
+authenticate.
+
+| Attribute | Type | Nullability | Notes |
+|---|---|---|---|
+| `id` | Identifier | Required | Primary key |
+| `name` | Text | Required | Not assumed to be unique |
+| `phone` | Text | Required | Not assumed to be unique |
+| `email` | Text | Optional | |
+| `created_at` | Date and time | Required | |
+| `updated_at` | Date and time | Required | |
+
+#### users
+
+People who use the application.
+
+| Attribute | Type | Nullability | Notes |
+|---|---|---|---|
+| `id` | Identifier | Required | Primary key |
+| `name` | Text | Required | |
+| `role` | Text | Required | Preliminary roles are in [FR-011](requirements.md#fr-011-role-based-access-control). Stored values TBD |
+| `is_active` | Boolean | Required | False when the account is deactivated |
+| `created_at` | Date and time | Required | |
+| `updated_at` | Date and time | Required | |
+
+Login identifiers and credential-related attributes are TBD, together with the authentication
+mechanism (OQ-29).
+
+#### service_orders
+
+Service orders, including the contact information and service address used for each one.
+
+| Attribute | Type | Nullability | Notes |
+|---|---|---|---|
+| `id` | Identifier | Required | Primary key, for internal use |
+| `order_number` | Text | Required | Unique (BR-004). Format TBD (OQ-03) |
+| `customer_id` | Identifier | Required | Foreign key to `customers` |
+| `customer_name` | Text | Required | Preserved for this order |
+| `contact_phone` | Text | Required | Preserved for this order |
+| `contact_email` | Text | Optional | Preserved for this order |
+| `municipality` | Text | Required | Component of address matching (BR-006) |
+| `original_address` | Text | Required | As entered (BR-005) |
+| `normalized_address` | Text | Required | Component of address matching. Complete normalization rules TBD (OQ-10) |
+| `address_complement` | Text | Optional | Component of address matching, such as an apartment |
+| `service_category` | Text | Required | Valid values TBD (OQ-11) |
+| `description` | Text | Required | The customer's original problem description (BR-001). Separate from `completion_notes` |
+| `priority` | Text | Required | Valid values TBD (OQ-11) |
+| `status` | Text | Required | Proposed statuses are in BR-010. Stored values TBD |
+| `technician_id` | Identifier | Optional | Foreign key to `users`. Empty when no technician is assigned |
+| `scheduled_date` | Date | Optional | Needed to confirm an assignment (BR-003) |
+| `scheduled_start_time` | Time | Optional | Needed to confirm an assignment (BR-003) |
+| `estimated_duration` | Duration | Optional | Needed to confirm an assignment (BR-003). Unit TBD |
+| `additional_notes` | Text | Optional | |
+| `completion_notes` | Text | Optional until completion | Description of the work performed. Can be empty during creation and execution, but is required before the order changes to Completed (FR-013, BR-039) |
+| `created_at` | Date and time | Required | |
+| `updated_at` | Date and time | Required | |
+
+#### order_history
+
+Audit entries for service orders. The history is append-only through the application (BR-047).
+
+| Attribute | Type | Nullability | Notes |
+|---|---|---|---|
+| `id` | Identifier | Required | Primary key |
+| `order_id` | Identifier | Required | Foreign key to `service_orders` |
+| `user_id` | Identifier | Required | Foreign key to `users`. The responsible user (BR-045) |
+| `action` | Text | Required | Valid values TBD |
+| `previous_values` | Structured data | TBD | Recorded where applicable (BR-046). Format TBD |
+| `new_values` | Structured data | TBD | Recorded where applicable (BR-046). Format TBD |
+| `reason` | Text | Optional | Needed when a rule requires a justification, such as BR-014 and BR-035 |
+| `created_at` | Date and time | Required | Date and time of the action |
+
+### Data integrity considerations
+
+Some rules can be expressed as database constraints. Others depend on several records or on business
+logic, so the service layer applies them.
+
+| Consideration | Applied by |
+|---|---|
+| Primary keys, foreign keys, required attributes and the unique `order_number` | Database |
+| When an assignment is made, the user must be an active and eligible technician (BR-033). A foreign key only guarantees that the user exists | Service layer |
+| A confirmed assignment has a technician, date, start time and estimated duration (BR-003) | Service layer |
+| An order cannot change to Completed without `completion_notes` (FR-013, BR-039) | Service layer |
+| Duplicate detection compares the service address, the service category and the active status of the order. It does not rely only on customer identity (BR-006, BR-007) | Service layer |
+| An order change and its history entry are saved together (NFR-004) | Service and repository layers |
+| History entries are only added, never modified or deleted through the application (BR-047) | Service and repository layers |
+
+Historical information is preserved as follows:
+
+- **Customer changes:** each order keeps its own contact information and address. Changing a customer
+  record must not silently overwrite them.
+- **Deactivated accounts:** the user record is kept with `is_active` set to false, so its orders and
+  history entries remain valid (BR-031).
+- **Orders:** they cannot be permanently deleted through the application (BR-038).
+
+### Limitations
+
+The model does not include storage for the following information. No tables will be added without
+approval.
+
+| Information | Related rules | Status |
+|---|---|---|
+| Login identifiers and credentials | FR-016 | TBD |
+| Photographs | FR-014, BR-040 | TBD or subject to future MVP prioritization |
+| Customer signature | FR-015 | Candidate enhancement, pending final MVP prioritization |
+| Notifications | BR-032, BR-043 | TBD or subject to future MVP prioritization |
+| Advanced scheduling structures | None | TBD or subject to future MVP prioritization |
+| Customer confirmation status and reason for dissatisfaction | FR-015, BR-041 to BR-043 | Candidate enhancement, pending final MVP prioritization |
+| Link between a follow-up order and the original | BR-044 | Candidate enhancement, pending final MVP prioritization |
+
+SQLite does not enforce foreign keys unless they are enabled for each connection, and it has no
+specific types for dates, times or durations. The physical implementation must take this into account.
+
+### Outstanding questions
+
+- **Customer confirmation:** where are its status and the reason for dissatisfaction stored? They
+  must stay independent of `status` (BR-041).
+- **Existing customers:** how does the operator choose between an existing customer and a new one, if
+  names and phone numbers are not unique?
+- **Customer records:** who can update or delete them? No functional requirement covers this.
+- **Address matching:** are `municipality` and `address_complement` also normalized, so that
+  different spellings match (OQ-10)?
+- **Unassigned orders:** when an assignment is removed, is the scheduling information kept?
+- **History content:** what format do `previous_values` and `new_values` use, and are they empty when
+  an order is created?
+- **Dates and times:** which time zone applies, and which unit does `estimated_duration` use?
 
 ## Integrations
 

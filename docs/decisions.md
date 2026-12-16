@@ -8,6 +8,7 @@ Log of approved project and architectural decisions.
 |---|---|---|---|
 | [DEC-001](#dec-001-preliminary-technology-stack) | 2026-12-16 | Preliminary technology stack | Sebastián (Lead Engineer) |
 | [DEC-002](#dec-002-modular-monolithic-architecture) | 2026-12-16 | Modular monolithic architecture | Sebastián (Lead Engineer) |
+| [DEC-003](#dec-003-preliminary-relational-data-model) | 2026-12-16 | Preliminary relational data model | Sebastián (Lead Engineer) |
 
 ### DEC-001: Preliminary technology stack
 
@@ -95,6 +96,47 @@ The browser must not access the database directly, and business rules must not d
 
 The components, diagrams and directory structure are described in
 [architecture.md](architecture.md#components).
+
+### DEC-003: Preliminary relational data model
+
+- **Date:** 2026-12-16
+- **Approved by:** Sebastián (Lead Engineer)
+
+**Context:** The architecture in [DEC-002](#dec-002-modular-monolithic-architecture) left the database
+schema undefined. The MVP needs an agreed model of its main information before the physical database
+is designed.
+
+**Options considered:** No alternative models were recorded. The main trade-off is that each order
+stores its own copy of the customer's contact information. This repeats data, but later changes to the
+customer record do not alter historical orders.
+
+**Decision:** Use a relational model with four entities:
+
+- **`customers`:** contact records, which are not application users.
+- **`users`:** application users, with their role and whether the account is active.
+- **`service_orders`:** orders, each with one customer and an optional technician. Each order
+  preserves its contact information and service address. The customer's problem description and the
+  technician's `completion_notes` are separate attributes.
+- **`order_history`:** append-only audit entries, each with a responsible user.
+
+Customer names and phone numbers are not assumed to be unique. Duplicate detection uses the service
+address, service category and active order status, not only customer identity.
+
+**Consequences:**
+
+- Accounts are deactivated rather than removed, so that historical records are preserved.
+- Additional tables need approval.
+- `completion_notes` can be empty until the order is completed. The service layer must require it before
+  the order changes to Completed (FR-013, BR-039).
+- Authentication storage, photographs, notifications and advanced scheduling structures remain TBD or
+  subject to future MVP prioritization.
+- Customer confirmation, signatures and linked follow-up orders are candidate enhancements, pending
+  final MVP prioritization. The model does not store them.
+- The model is conceptual. The physical database, including exact types, indexes and migrations, will
+  be defined later.
+
+The entities, diagram and outstanding questions are described in
+[architecture.md](architecture.md#data-model).
 
 ## Entry template
 
