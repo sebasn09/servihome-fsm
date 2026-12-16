@@ -1,7 +1,7 @@
 # Requirements
 
-**Status:** Functional requirements are in draft, pending review. None has been formally approved
-by the customer. Non-functional requirements are TBD.
+**Status:** Functional and non-functional requirements are documented as preliminary proposals,
+pending customer approval.
 
 Only requirements provided or approved by the team belong here. Rules the system must enforce
 are kept in [business-rules.md](business-rules.md).
@@ -515,9 +515,133 @@ TBD and will be defined in Issue #3.
 
 ## Non-functional requirements
 
+All six requirements are approved internally as preliminary MVP proposals, pending customer
+approval. Their priorities are TBD. Criteria marked *(pending)* depend on the items listed under
+"Still TBD".
+
 | ID | Requirement | Priority | Source | Status |
 |---|---|---|---|---|
-| TBD | TBD | TBD | TBD | TBD |
+| [NFR-001](#nfr-001-security) | Security | TBD | Internal | Pending customer approval |
+| [NFR-002](#nfr-002-performance) | Performance | TBD | Internal | Pending customer approval |
+| [NFR-003](#nfr-003-usability) | Usability | TBD | Internal | Pending customer approval |
+| [NFR-004](#nfr-004-reliability) | Reliability | TBD | Internal | Pending customer approval |
+| [NFR-005](#nfr-005-maintainability) | Maintainability | TBD | Internal | Pending customer approval |
+| [NFR-006](#nfr-006-privacy) | Privacy | TBD | Internal | Pending customer approval |
+
+### NFR-001: Security
+
+| | |
+|---|---|
+| **Source and approval** | Internal proposal, approved internally as a preliminary MVP proposal. Pending customer approval |
+| **Dependencies** | FR-011, FR-016, BR-024 to BR-026, BR-030 |
+| **Assumptions** | None |
+| **Still TBD** | Authentication mechanisms (OQ-29). Final permission matrix (OQ-06) |
+
+**Description:** User credentials, sessions and service order information are protected. Access
+permissions are enforced independently of the user interface. Passwords are not stored in plaintext,
+and credentials and secrets are not exposed in the repository.
+
+**Acceptance criteria:**
+
+- **AC-N001-1:** No password is stored in plaintext.
+- **AC-N001-2:** The repository, including its history, contains no credentials or secrets.
+- **AC-N001-3:** Requests for service order information are rejected when the user has no valid
+  session or no permission, even when they are made without using the user interface.
+- **AC-N001-4:** A session can no longer be used after the user signs out or the account is
+  deactivated.
+
+### NFR-002: Performance
+
+| | |
+|---|---|
+| **Source and approval** | Internal proposal, approved internally as a preliminary MVP proposal. Pending customer approval |
+| **Dependencies** | FR-001, FR-005, FR-006, FR-007, FR-017 |
+| **Assumptions** | Ten concurrent users is a test workload, not a measured customer need |
+| **Still TBD** | Test environment, dataset and measurement methodology, including which operations are "typical" |
+
+**Description:** Typical service order operations have a target response time under two seconds with
+a test workload of ten concurrent users. This is a preliminary engineering target.
+
+**Acceptance criteria:**
+
+- **AC-N002-1** *(pending)*: With ten concurrent users, the measured response time of typical service
+  order operations is under two seconds.
+- **AC-N002-2:** The test results state the environment, dataset and methodology used.
+
+### NFR-003: Usability
+
+| | |
+|---|---|
+| **Source and approval** | Internal proposal, approved internally as a preliminary MVP proposal. Pending customer approval |
+| **Dependencies** | FR-007, FR-008 |
+| **Assumptions** | Users have a browser and connectivity to the application server. Internet access is not necessarily required for local development or local network demonstrations |
+| **Still TBD** | Customer approval of a mobile-responsive web interface (OQ-09). Supported browsers. List of critical workflows |
+
+**Description:** The interface is responsive and accessible from desktop and mobile browsers, without
+installing additional software. Critical workflows remain usable on mobile devices.
+
+**Acceptance criteria:**
+
+- **AC-N003-1** *(pending)*: The system can be used from the supported desktop and mobile browsers
+  without installing additional software.
+- **AC-N003-2** *(pending)*: Each critical workflow can be completed from a mobile device.
+
+### NFR-004: Reliability
+
+| | |
+|---|---|
+| **Source and approval** | Internal proposal, approved internally as a preliminary MVP proposal. Pending customer approval |
+| **Dependencies** | FR-001, FR-006, FR-012, FR-017, BR-045, BR-046 |
+| **Assumptions** | None |
+| **Still TBD** | None |
+
+**Description:** Data consistency is preserved when operations fail. Failed operations do not leave
+partially saved or inconsistent service order records.
+
+**Acceptance criteria:**
+
+- **AC-N004-1:** If creating an order fails, no partial order is saved.
+- **AC-N004-2:** If modifying an order fails, the order keeps its previous values, and its history
+  does not show the failed modification as completed.
+
+### NFR-005: Maintainability
+
+| | |
+|---|---|
+| **Source and approval** | Internal proposal, approved internally as a preliminary MVP proposal. Pending customer approval |
+| **Dependencies** | [architecture.md](architecture.md), [test-strategy.md](test-strategy.md) |
+| **Assumptions** | None |
+| **Still TBD** | Module structure. List of critical business workflows. Test approach |
+
+**Description:** The project maintains a modular codebase, project documentation and automated tests
+covering critical business workflows.
+
+**Acceptance criteria:**
+
+- **AC-N005-1** *(pending)*: The code follows the module structure defined in the approved
+  architecture.
+- **AC-N005-2:** The project documentation is updated together with the changes that affect it.
+- **AC-N005-3** *(pending)*: Every critical business workflow is covered by at least one automated
+  test.
+
+### NFR-006: Privacy
+
+| | |
+|---|---|
+| **Source and approval** | Internal proposal, approved internally as a preliminary MVP proposal. Pending customer approval |
+| **Dependencies** | NFR-001, [prototype evaluation](project-overview.md#prototype-evaluation) |
+| **Assumptions** | None |
+| **Still TBD** | None |
+
+**Description:** Public repositories and demonstration environments use fictional customer data
+exclusively. Real personal information and production credentials are not exposed.
+
+**Acceptance criteria:**
+
+- **AC-N006-1:** All customer data in public repositories and demonstration environments is
+  fictional.
+- **AC-N006-2:** Public repositories and demonstration environments contain no real personal
+  information or production credentials.
 
 ## Internal engineering decisions
 
