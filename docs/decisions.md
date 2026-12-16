@@ -7,6 +7,7 @@ Log of approved project and architectural decisions.
 | ID | Date | Decision | Approved by |
 |---|---|---|---|
 | [DEC-001](#dec-001-preliminary-technology-stack) | 2026-12-16 | Preliminary technology stack | Sebastián (Lead Engineer) |
+| [DEC-002](#dec-002-modular-monolithic-architecture) | 2026-12-16 | Modular monolithic architecture | Sebastián (Lead Engineer) |
 
 ### DEC-001: Preliminary technology stack
 
@@ -53,6 +54,47 @@ Microservices, Kubernetes and a frontend framework are not introduced at this st
 
 The purpose, justification and limitations of each technology are described in
 [architecture.md](architecture.md#technology-stack).
+
+### DEC-002: Modular monolithic architecture
+
+- **Date:** 2026-12-16
+- **Approved by:** Sebastián (Lead Engineer)
+
+**Context:** The technology stack in [DEC-001](#dec-001-preliminary-technology-stack) does not define
+how the application is organized. A structure is needed before implementation, so that the code stays
+modular ([NFR-005](requirements.md#nfr-005-maintainability)) and the business rules are enforced
+independently of the user interface.
+
+**Options considered:**
+
+- **Modular monolith:** one application to develop, test and run, with separate responsibilities
+  inside it. The separation depends on the team respecting it.
+- **Microservices:** services can be deployed separately, but add complexity. They were already
+  excluded at this stage in DEC-001.
+
+No other alternatives were recorded.
+
+**Decision:** Use a modular monolithic architecture with these responsibilities:
+
+- **Frontend:** HTML, CSS and vanilla JavaScript, initially served by the same application.
+- **API layer:** HTTP endpoints, request validation, and authentication and authorization boundaries.
+- **Service layer:** business logic, duplicate detection, order lifecycle and technician assignment.
+- **Repository layer:** database access through SQLAlchemy.
+- **Database:** SQLite for initial development and demonstration.
+
+The browser must not access the database directly, and business rules must not depend on the frontend.
+
+**Consequences:**
+
+- The whole application is deployed together, so a change in one part requires deploying all of it.
+- Business rules can be tested without the frontend.
+- The preliminary directory structure should evolve as the implementation progresses.
+- Detailed database schemas, endpoint contracts, authentication mechanisms and operational deployment
+  infrastructure remain TBD.
+- This decision does not determine which business rules are part of the initial MVP.
+
+The components, diagrams and directory structure are described in
+[architecture.md](architecture.md#components).
 
 ## Entry template
 
