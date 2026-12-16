@@ -1,27 +1,144 @@
 # Test Strategy
 
-**Status:** TBD, pending the requirements, business rules and technology stack.
+**Status:** Preliminary strategy for the initial MVP. No tests have been implemented or executed, and
+no requirement has been verified.
 
 ## Objectives
 
-TBD
+- Detect defects early in the workflows that carry the most risk for the customer.
+- Show which requirements and business rules each test covers.
+- Keep testing lightweight, and extend it together with each implemented feature.
 
 ## Scope
 
-TBD
+Testing is risk-based: it focuses first on the
+[critical workflows](#critical-workflow-coverage). Detailed test cases are created when each feature
+is developed. This document does not list cases for all 91 acceptance criteria in
+[requirements.md](requirements.md).
 
-## Test levels
+There is no code coverage target. Coverage is judged by the risks, requirements and business rules
+that are tested.
 
-TBD
+## Test levels and responsibilities
 
-## Tools
+| Level | Tool | What it checks | Responsible |
+|---|---|---|---|
+| **Unit** | Pytest | Business logic in the service layer, such as address normalization and status transitions | Developer of the feature |
+| **Integration and database** | Pytest | Services and repositories working with a test database: constraints, saved data and failed operations | Developer of the feature |
+| **API** | Pytest | Endpoints: input validation, authentication, permissions and responses | Developer of the feature |
+| **End-to-end** | Playwright | Complete workflows in the browser, including mobile screen sizes | Developer of the feature |
+| **Manual and exploratory** | None | Usability, unexpected behavior and situations that are not automated | Lead Engineer |
 
-TBD
+Each behavior is tested at the lowest level that can check it reliably. End-to-end tests are limited to
+the main paths of the critical workflows, because they are slower and need more maintenance.
 
-## Test data and environments
+### Testing principles
 
-TBD
+- Include positive, negative and boundary scenarios.
+- Keep automated tests reproducible and independent: each test prepares its own data and does not rely
+  on the order of execution.
+- Consider unauthorized access, invalid state transitions, simultaneous operations and failed
+  database operations.
+- Add automated tests incrementally, alongside each implemented feature.
 
-## Acceptance criteria
+## Critical workflow coverage
 
-TBD
+These workflows are preliminary, pending final MVP prioritization.
+
+| # | Workflow | Requirements and rules | Main risks to test | Levels |
+|---|---|---|---|---|
+| 1 | User authentication and role-based permissions | FR-011, FR-016, NFR-001, BR-024 to BR-030 | Access without authentication, with a deactivated account, to another technician's orders, or without using the interface | API, integration, end-to-end |
+| 2 | Service order creation and mandatory field validation | FR-001, FR-002, FR-004, BR-001, BR-002, BR-004 | Missing or invalid fields, repeated order numbers, partially saved orders | Unit, API, integration, end-to-end |
+| 3 | Potential duplicate detection and operator decisions | FR-003, BR-005 to BR-009 | Missed duplicates, incorrect warnings, creation blocked by a warning | Unit, integration, API, end-to-end |
+| 4 | Technician assignment and service status transitions | FR-005, FR-006, FR-010, FR-013, BR-003, BR-010 to BR-023, BR-033, BR-039 | Overlapping services, invalid transitions, inactive technicians, completion without `completion_notes` | Unit, integration, API, end-to-end |
+| 5 | Data persistence and order modification history | FR-012, FR-017, NFR-004, BR-034 to BR-038, BR-045 to BR-048 | Changes without history, altered history, inconsistent data after a failure, historical contact information overwritten | Integration, API |
+| 6 | Excel export | FR-009 | Values that differ from the system, files that Excel cannot open, export by a technician | Integration, API, manual |
+
+## Requirements traceability
+
+Each test case references the acceptance criteria and business rules that it covers. A test case has
+an identifier in the form `TC-<requirement>-<number>`.
+
+### Example: FR-003, duplicate order detection
+
+These are example scenarios, not a complete or executed set of test cases.
+
+| Test case | Type | Scenario | Expected result | Criteria | Rules | Level |
+|---|---|---|---|---|---|---|
+| TC-003-01 | Positive | New order with the same address and service category as an active order | Warning before creation | AC-003-1 | BR-006, BR-007 | Integration |
+| TC-003-02 | Positive | As TC-003-01, with a different customer name | Warning before creation | AC-003-2 | BR-007 | Integration |
+| TC-003-03 | Negative | The only matching order is Completed or Canceled | No warning | AC-003-3 | BR-009 | Integration |
+| TC-003-04 | Boundary | One matching order is Completed and another is active | Warning before creation | AC-003-3 | BR-007, BR-009 | Integration |
+| TC-003-05 | Boundary | Addresses that differ only in "Calle" or `Cll`, or in "Carrera" or `Cr` | Treated as matching | AC-003-4 | BR-005 | Unit |
+| TC-003-06 | Negative | Same primary address, with different explicitly identified units | No warning | AC-003-1 | BR-006 | Integration |
+| TC-003-07 | Negative | Same address, with a different service category | No warning | AC-003-1 | BR-006 | Integration |
+| TC-003-08 | Boundary | Same address and category, with the address complement missing | TBD (BQ-02) | AC-003-1 | BR-007 | Integration |
+| TC-003-09 | Positive | An order is created with an address that needs normalization | The original and normalized addresses are both saved | AC-003-5 | BR-005 | Integration |
+| TC-003-10 | Positive | The operator cancels after a warning | No order is created | AC-003-6 | BR-008 | End-to-end |
+| TC-003-11 | Positive | The operator proceeds after a warning | The order is created | AC-003-7 | BR-008 | End-to-end |
+| TC-003-12 | Boundary | Two operators create matching orders at the same time | TBD ([architecture](architecture.md#data-consistency-and-error-handling)) | AC-003-1 | BR-007 | Integration |
+
+AC-003-1 and AC-003-4 are still marked as pending in `requirements.md`, so the expected results that
+depend on them are preliminary.
+
+## Test environments and data
+
+| Environment | Purpose | Database |
+|---|---|---|
+| **Automated tests** | Run on the developer's computer, and later in GitHub Actions | Isolated SQLite test database |
+| **Manual testing** | Exploratory testing by the Lead Engineer | Separate from the automated test database |
+
+- Automated tests never use the development or demonstration databases.
+- All test data is fictional. Real customer data and production credentials are never used (NFR-006).
+- Test accounts cover the three preliminary roles and a deactivated account.
+- If PostgreSQL is adopted later, the integration and database tests must also run against it, because
+  its behavior differs from SQLite.
+
+## Defects and regression
+
+1. **Report:** record the defect in GitHub Issues with the steps to reproduce it, the expected and
+   actual results, the environment, and the affected requirement or rule.
+2. **Prioritize:** the Lead Engineer decides its priority.
+3. **Correct:** reproduce the defect with an automated test where practical, and then correct it.
+4. **Verify:** run the new test and the related existing tests. The Lead Engineer confirms the
+   correction.
+5. **Prevent:** keep the new test as a regression test.
+
+If the expected behavior is not defined, the issue becomes an open question and not a defect.
+Screenshots and data attached to a report must be fictional.
+
+## Feature acceptance and quality gates
+
+These gates are preliminary. A feature is ready for acceptance when:
+
+- Its acceptance criteria are covered by automated tests, or by a documented manual check.
+- Its tests include the relevant positive, negative and boundary scenarios.
+- All automated tests pass, including the existing ones.
+- It has no known defects that prevent meeting its acceptance criteria, unless the Lead Engineer
+  accepts them.
+- The affected documentation is updated (AC-N005-2).
+- The Lead Engineer has reviewed it.
+
+A criterion marked as pending cannot be reported as verified until its open question is resolved.
+Passing these internal gates does not replace customer approval.
+
+## Future continuous integration
+
+GitHub Actions is the approved tool, and it is not configured yet. In a later task, it is expected to
+run the automated tests for proposed changes, so that failures are visible before merging. The
+triggers, the tests included in each run and whether failures block a merge are TBD.
+
+## Outstanding questions
+
+| Question | Affects |
+|---|---|
+| 36 of the 91 acceptance criteria are marked as pending. Which can be updated with the decisions already recorded in [business-rules.md](business-rules.md)? | All workflows |
+| Which workflows are confirmed for the final MVP (OQ-26)? | All workflows |
+| What are the validation criteria for each mandatory field (OQ-01)? | Workflow 2 |
+| When is a warning shown if the address complement is missing (BQ-02)? | Workflow 3 |
+| What should happen when simultaneous operations conflict? | Workflows 3 and 4 |
+| Photographic evidence is a completion requirement (BR-040), but its storage is not defined. Is it part of the completion tests for the MVP? | Workflow 4 |
+| Which records and fields does the export include (OQ-16)? | Workflow 6 |
+| Which tool, environment and dataset will be used to measure performance? None of the approved testing tools was selected for this. | NFR-002 |
+| Which browsers and mobile devices must be tested? | NFR-003 |
+| Who organizes the prototype evaluation with Laura and two technicians, and what are its success criteria? | Customer evaluation |
