@@ -63,7 +63,7 @@ does not require photographs to complete an order in the MVP (MQ-08).
 | 4 | Implement customer registration and lookup | [Data model](architecture.md#customers) | 3, MQ-01 |
 | 5 | Implement basic service order creation and listing | FR-001, FR-002, FR-004, FR-007, BR-001, BR-002, BR-004, BR-005 | 4, MQ-02, MQ-03, MQ-04 |
 | 6 | Provide a minimal web interface | FR-007, NFR-003 | 4, 5 |
-| 7 | Implement automated tests for the delivered functionality | NFR-005, [test strategy](test-strategy.md) | Written alongside 3 to 6, MQ-12 for API tests |
+| 7 | Implement automated tests for the delivered functionality | NFR-005, [test strategy](test-strategy.md) | Written alongside 3 to 6, MQ-12 for further API tests |
 
 ### Boundaries
 
@@ -113,7 +113,7 @@ These decisions are not resolved here. `OQ` and `BQ` questions are defined in
 | MQ-03 | Define the service categories, the priorities and the validation criteria for each field | Both values are required to create an order | OQ-01, OQ-11 |
 | MQ-04 | Confirm whether normalizing only Calle and Carrera is enough for Sprint 1 | `normalized_address` is required, but the complete rules are TBD | OQ-10, BR-005 |
 | MQ-05 | Decide whether Sprint 1 creates all four entities or only `customers` and `service_orders`, and which time zone applies to dates | Defines the first migration | DEC-003 |
-| MQ-12 | Decide whether to keep HTTPX for the API tests or approve `httpx2` | FastAPI's test client shows a warning that using HTTPX is deprecated. It must be decided before implementing API tests | DEC-005 |
+| MQ-12 | Decide whether to keep HTTPX for the API tests or approve `httpx2`. **Limited internal decision:** HTTPX 0.29.0 is kept for the health check tests in Issue #24 only | FastAPI's test client shows a warning that using HTTPX is deprecated. The follow-up stays open and must be decided before expanding the API test coverage | DEC-005 |
 
 ### Needed for later increments
 

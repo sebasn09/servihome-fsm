@@ -9,8 +9,9 @@ Project context and development guidelines for Claude.
 - **Repository:** `servihome-fsm`
 - **Nature:** simulated customer engagement; the product itself is meant to be real and
   functional, for learning and portfolio purposes.
-- **Current phase:** preparing Sprint 1. The development environment and the initial project
-  structure are authorized (Issue #22). See [Implementation authorization](#implementation-authorization).
+- **Current phase:** Sprint 1. The development environment (Issue #22) and the FastAPI application with
+  a health check (Issue #24) are authorized. See
+  [Implementation authorization](#implementation-authorization).
 
 ## Team
 
@@ -46,8 +47,8 @@ Read the relevant document before working on a task:
 
 - Application development is authorized incrementally, through issues assigned and approved by the Lead
   Engineer. Implement only what the assigned issue covers.
-- Business logic, API endpoints, database models and migrations are not covered by Issue #22. Wait for
-  the issue that authorizes each one.
+- The health check is the only endpoint authorized so far (Issue #24). Business logic, other endpoints,
+  database models and migrations need an issue that authorizes each one.
 - Do not implement functionality that depends on an open decision in `docs/mvp-scope.md`.
 - Do not add or update dependencies without justification and approval.
 - Playwright, Docker and continuous integration are deferred to later tasks.
@@ -90,6 +91,9 @@ the repository folder:
 | Activate it | `source .venv/Scripts/activate` |
 | Install dependencies | `python -m pip install -r requirements.txt` |
 | Check compatibility | `python -m pip check` |
-| Run the tests | `python -m pytest` (exits with code 5 while there are no tests) |
-| Run the application | TBD |
+| Run the tests | `python -m pytest` |
+| Run the application | `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000` |
 | Lint | TBD |
+
+Run the development server only on `127.0.0.1`. Do not suppress the HTTPX deprecation warning in the
+tests (MQ-12).
