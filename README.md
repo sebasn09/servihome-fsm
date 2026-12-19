@@ -96,6 +96,23 @@ python -m pytest
 The tests show a deprecation warning about HTTPX. It is known and tracked as MQ-12 in the
 [MVP scope](docs/mvp-scope.md#needed-for-sprint-1).
 
+## Continuous integration
+
+The [CI workflow](.github/workflows/ci.yml) uses GitHub Actions to install the pinned dependencies,
+check their compatibility and run the tests on Windows with Python 3.14.10.
+
+It runs on:
+
+- Pull requests that target `main`.
+- Pushes to `main`, including merged pull requests.
+
+To inspect the results:
+
+1. Open the pull request and look at the **Python tests** check, or open the **Actions** tab of the
+   repository and select the **CI** workflow.
+2. Open a run and select the **Python tests** job.
+3. Expand a step to read its output. A failed step is marked in red, and the job fails with it.
+
 ## Team
 
 | Member | Role | Responsibilities |

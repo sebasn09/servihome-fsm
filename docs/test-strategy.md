@@ -1,7 +1,7 @@
 # Test Strategy
 
-**Status:** Preliminary strategy for the initial MVP. No tests have been implemented or executed, and
-no requirement has been verified.
+**Status:** Preliminary strategy for the initial MVP. The only implemented tests cover the health check.
+No requirement has been verified.
 
 ## Objectives
 
@@ -85,7 +85,7 @@ depend on them are preliminary.
 
 | Environment | Purpose | Database |
 |---|---|---|
-| **Automated tests** | Run on the developer's computer, and later in GitHub Actions | Isolated SQLite test database |
+| **Automated tests** | Run on the developer's computer and in GitHub Actions | Isolated SQLite test database |
 | **Manual testing** | Exploratory testing by the Lead Engineer | Separate from the automated test database |
 
 - Automated tests never use the development or demonstration databases.
@@ -113,7 +113,8 @@ These gates are preliminary. A feature is ready for acceptance when:
 
 - Its acceptance criteria are covered by automated tests, or by a documented manual check.
 - Its tests include the relevant positive, negative and boundary scenarios.
-- All automated tests pass, including the existing ones.
+- All automated tests pass, including the existing ones, both locally and in the
+  [CI workflow](#continuous-integration).
 - It has no known defects that prevent meeting its acceptance criteria, unless the Lead Engineer
   accepts them.
 - The affected documentation is updated (AC-N005-2).
@@ -122,11 +123,27 @@ These gates are preliminary. A feature is ready for acceptance when:
 A criterion marked as pending cannot be reported as verified until its open question is resolved.
 Passing these internal gates does not replace customer approval.
 
-## Future continuous integration
+## Continuous integration
 
-GitHub Actions is the approved tool, and it is not configured yet. In a later task, it is expected to
-run the automated tests for proposed changes, so that failures are visible before merging. The
-triggers, the tests included in each run and whether failures block a merge are TBD.
+The [CI workflow](../.github/workflows/ci.yml) is the automated quality gate. It runs in GitHub Actions
+for pull requests that target `main` and for pushes to `main`. Its job fails if the dependencies cannot
+be installed, if they are not compatible, or if any test fails.
+
+Local and GitHub-hosted results are different evidence:
+
+| Execution | Environment | What it shows |
+|---|---|---|
+| **Local verification** | The developer's computer and its `.venv` | The change works there. It gives quick feedback before pushing |
+| **GitHub-hosted execution** | A clean Windows machine for each run, with Python 3.14.10 | The committed files work without depending on the developer's computer |
+
+A local result does not replace the GitHub-hosted one. The CI gate is met only when the workflow run
+for that change has finished successfully in GitHub.
+
+Limitations:
+
+- The workflow runs all the Pytest tests. End-to-end tests with Playwright are not configured yet.
+- The workflow reports failures, but does not block a merge by itself. Requiring it needs a change in
+  the repository settings, which is TBD.
 
 ## Outstanding questions
 
