@@ -10,6 +10,7 @@ Log of approved project and architectural decisions.
 | [DEC-002](#dec-002-modular-monolithic-architecture) | 2026-12-16 | Modular monolithic architecture | Sebastián (Lead Engineer) |
 | [DEC-003](#dec-003-preliminary-relational-data-model) | 2026-12-16 | Preliminary relational data model | Sebastián (Lead Engineer) |
 | [DEC-004](#dec-004-preliminary-mvp-scope) | 2026-12-18 | Preliminary MVP scope | Sebastián (Lead Engineer). Business scope pending customer approval |
+| [DEC-005](#dec-005-development-environment-and-dependencies) | 2026-12-18 | Development environment and dependencies | Sebastián (Lead Engineer) |
 
 ### DEC-001: Preliminary technology stack
 
@@ -176,6 +177,44 @@ project needs a defined scope and a first increment before implementation starts
 - Some decisions are needed before Sprint 1 can be completed.
 
 The scope, proposed sequence and blocking decisions are described in [mvp-scope.md](mvp-scope.md).
+
+### DEC-005: Development environment and dependencies
+
+- **Date:** 2026-12-18
+- **Approved by:** Sebastián (Lead Engineer)
+
+**Context:** [DEC-001](#dec-001-preliminary-technology-stack) selected the technologies but left their
+exact versions as TBD. Sprint 1 needs an environment that can be reproduced.
+
+**Options considered:** No alternatives were recorded. The versions are the ones that `pip` resolved
+from PyPI for the approved packages.
+
+**Decision:** Use the existing Python 3.14.10 installation, with a virtual environment in `.venv` inside
+the repository. The approved dependencies are:
+
+| Package | Version | Purpose |
+|---|---|---|
+| FastAPI | 0.168.3 | API framework |
+| Uvicorn | 0.58.0 | Server that runs the application |
+| Pydantic | 2.14.4 | Data validation |
+| SQLAlchemy | 2.1.10 | ORM |
+| Alembic | 1.20.1 | Database migrations |
+| Pytest | 9.2.0 | Automated tests |
+| HTTPX | 0.29.0 | HTTP client for the API tests |
+
+`requirements.txt` pins these versions and those of the packages that they need. Playwright, Docker
+and continuous integration are deferred to later tasks.
+
+**Consequences:**
+
+- Dependencies are installed only inside `.venv`, which is not tracked by Git.
+- The versions were verified on Windows with Python 3.14.10. Other systems have not been verified.
+- Adding or updating a dependency needs justification and approval.
+- **Follow-up before implementing API tests:** FastAPI's test client works with HTTPX 0.29.0, but shows
+  a warning that this use is deprecated and recommends `httpx2`, which is not an approved dependency
+  ([MQ-12](mvp-scope.md#needed-for-sprint-1)).
+
+The setup instructions are in the [README](../README.md#getting-started).
 
 ## Entry template
 

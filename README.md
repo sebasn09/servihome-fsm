@@ -5,7 +5,7 @@
 | **Project ID** | PRJ-001 |
 | **Repository** | `servihome-fsm` |
 | **Developed by** | Peter Lab |
-| **Status** | Project setup: requirements not yet documented, no application code |
+| **Status** | Sprint 1 in preparation: documentation and development environment ready, no application functionality yet |
 
 ServiHome FSM is a field service management system. It is based on a **simulated customer
 engagement**, with the goal of building a real, functional software product for learning and
@@ -21,13 +21,53 @@ portfolio purposes.
 | [Architecture](docs/architecture.md) | System design and technology stack |
 | [Decisions](docs/decisions.md) | Log of approved decisions |
 | [Test strategy](docs/test-strategy.md) | Testing approach |
+| [MVP scope](docs/mvp-scope.md) | MVP functionality, Sprint 1 and pending decisions |
 | [CLAUDE.md](CLAUDE.md) | Project context and guidelines for AI-assisted development |
 
 Sections marked **TBD** are not defined yet.
 
 ## Getting started
 
-TBD
+These instructions are for Windows with Git Bash. The environment was verified with Python 3.14.10.
+
+Run every command from the repository folder.
+
+1. Check the Python version:
+
+   ```bash
+   python --version
+   ```
+
+2. Create the virtual environment:
+
+   ```bash
+   python -m venv .venv
+   ```
+
+3. Activate it. Repeat this step in each new terminal:
+
+   ```bash
+   source .venv/Scripts/activate
+   ```
+
+4. Install the pinned dependencies:
+
+   ```bash
+   python -m pip install -r requirements.txt
+   ```
+
+5. Check that the dependencies are compatible:
+
+   ```bash
+   python -m pip check
+   ```
+
+   The expected result is `No broken requirements found.`
+
+To leave the virtual environment, run `deactivate`.
+
+There is no application to run and there are no tests yet. The project structure is described in
+[docs/architecture.md](docs/architecture.md#preliminary-directory-structure).
 
 ## Team
 

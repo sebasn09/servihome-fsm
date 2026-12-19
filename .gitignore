@@ -1,5 +1,16 @@
-# The technology stack is TBD. Add stack-specific entries (dependencies,
-# build output, test reports) once it is approved.
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local SQLite databases
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
 
 # Secrets and local environment
 .env
