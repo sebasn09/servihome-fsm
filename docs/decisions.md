@@ -9,6 +9,7 @@ Log of approved project and architectural decisions.
 | [DEC-001](#dec-001-preliminary-technology-stack) | 2026-12-16 | Preliminary technology stack | Sebastián (Lead Engineer) |
 | [DEC-002](#dec-002-modular-monolithic-architecture) | 2026-12-16 | Modular monolithic architecture | Sebastián (Lead Engineer) |
 | [DEC-003](#dec-003-preliminary-relational-data-model) | 2026-12-16 | Preliminary relational data model | Sebastián (Lead Engineer) |
+| [DEC-004](#dec-004-preliminary-mvp-scope) | 2026-12-18 | Preliminary MVP scope | Sebastián (Lead Engineer). Business scope pending customer approval |
 
 ### DEC-001: Preliminary technology stack
 
@@ -137,6 +138,44 @@ address, service category and active order status, not only customer identity.
 
 The entities, diagram and outstanding questions are described in
 [architecture.md](architecture.md#data-model).
+
+### DEC-004: Preliminary MVP scope
+
+- **Date:** 2026-12-18
+- **Approved by:** Sebastián (Lead Engineer), internally. The business scope is pending customer
+  approval.
+
+**Context:** The documented requirements and business rules go beyond what a first version needs. The
+project needs a defined scope and a first increment before implementation starts.
+
+**Options considered:** No alternative scopes were recorded.
+
+**Decision:**
+
+- **Included in the MVP:** customer registration and lookup, service order creation and validation,
+  unique identifiers, duplicate warnings, technician assignment, status tracking, basic scheduling
+  conflict detection, authentication and role-based authorization, a responsive web interface, basic
+  order history, completion notes, basic order modification, cancellation and rescheduling, and Excel
+  export.
+- **Deferred:** repair photographs, customer signatures and completion confirmation, linked follow-up
+  orders, WhatsApp integration, reporting and data analytics, full historical Excel migration, native
+  mobile applications and AI integration.
+- **Sprint 1:** a first vertical slice with the development environment, the application and database
+  foundations, customer registration and lookup, basic service order creation and listing, a minimal
+  web interface and automated tests.
+
+**Consequences:**
+
+- Sprint 1 is for local development and demonstration with fictional data. It must not be exposed
+  publicly without appropriate authentication and authorization.
+- Requirements and rules for deferred functionality stay documented. Business rules exclusively
+  associated with it are not enforced in the MVP. Specifically, BR-040 does not require photographs to
+  complete an order in the MVP.
+- The scope can change if the customer does not approve it. Monthly reports are a medium priority for
+  the customer and are deferred.
+- Some decisions are needed before Sprint 1 can be completed.
+
+The scope, proposed sequence and blocking decisions are described in [mvp-scope.md](mvp-scope.md).
 
 ## Entry template
 
