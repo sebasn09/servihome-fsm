@@ -155,8 +155,9 @@ How the operator's confirmation is sent to the API is TBD, as part of the endpoi
 
 ### Preliminary directory structure
 
-This structure is preliminary and should evolve as the implementation progresses. The directories
-have not been created yet, except `docs/`.
+This structure is preliminary and should evolve as the implementation progresses. All the directories
+have been created. So far, only `app/main.py`, the health check in `app/api/` and its tests contain
+code. The other directories are empty placeholders.
 
 ```text
 servihome-fsm/

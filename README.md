@@ -5,7 +5,7 @@
 | **Project ID** | PRJ-001 |
 | **Repository** | `servihome-fsm` |
 | **Developed by** | Peter Lab |
-| **Status** | Sprint 1 in preparation: documentation and development environment ready, no application functionality yet |
+| **Status** | Sprint 1 in progress: the application starts and has a health check, with no business functionality yet |
 
 ServiHome FSM is a field service management system. It is based on a **simulated customer
 engagement**, with the goal of building a real, functional software product for learning and
@@ -66,8 +66,35 @@ Run every command from the repository folder.
 
 To leave the virtual environment, run `deactivate`.
 
-There is no application to run and there are no tests yet. The project structure is described in
+The project structure is described in
 [docs/architecture.md](docs/architecture.md#preliminary-directory-structure).
+
+### Run the application
+
+With the virtual environment active:
+
+```bash
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+| Address | Content |
+|---|---|
+| <http://127.0.0.1:8000/health> | Health check. Returns `{"status":"ok"}` |
+| <http://127.0.0.1:8000/docs> | Automatic API documentation. The page loads its styles and scripts from the internet |
+
+Press `Ctrl+C` to stop the server. It only accepts connections from the same computer. Do not expose
+it publicly: the application has no authentication yet.
+
+### Run the tests
+
+With the virtual environment active:
+
+```bash
+python -m pytest
+```
+
+The tests show a deprecation warning about HTTPX. It is known and tracked as MQ-12 in the
+[MVP scope](docs/mvp-scope.md#needed-for-sprint-1).
 
 ## Team
 
