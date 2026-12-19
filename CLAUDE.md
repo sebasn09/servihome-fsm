@@ -51,7 +51,7 @@ Read the relevant document before working on a task:
   database models and migrations need an issue that authorizes each one.
 - Do not implement functionality that depends on an open decision in `docs/mvp-scope.md`.
 - Do not add or update dependencies without justification and approval.
-- Playwright, Docker and continuous integration are deferred to later tasks.
+- Playwright and Docker are deferred to later tasks. Continuous deployment is not authorized.
 
 ### Repository boundary
 
@@ -97,3 +97,17 @@ the repository folder:
 
 Run the development server only on `127.0.0.1`. Do not suppress the HTTPX deprecation warning in the
 tests (MQ-12).
+
+### Continuous integration
+
+- **Workflow:** `.github/workflows/ci.yml`, named `CI`, with one job named `Python tests`.
+- **Triggers:** pull requests that target `main`, and pushes to `main`.
+- **Environment:** `windows-latest` with Python 3.14.10, and a 10-minute limit.
+- **Checks:** dependency installation, `python -m pip check` and `python -m pytest -v`. Any failure
+  fails the job. Do not use `continue-on-error`.
+- **Permissions:** `contents: read` only. Do not add secrets, credentials or write permissions without
+  approval.
+- **Actions:** use official GitHub actions, pinned to a full commit SHA with the release version in a
+  comment. Verify the SHA against the official repository before changing it.
+- Keep the Python version in the workflow, `README.md` and `docs/decisions.md` (DEC-005) consistent.
+- Local results do not prove that the GitHub-hosted run passed. Report them separately.
