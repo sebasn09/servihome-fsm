@@ -11,6 +11,7 @@ Log of approved project and architectural decisions.
 | [DEC-003](#dec-003-preliminary-relational-data-model) | 2026-12-16 | Preliminary relational data model | Sebastián (Lead Engineer) |
 | [DEC-004](#dec-004-preliminary-mvp-scope) | 2026-12-18 | Preliminary MVP scope | Sebastián (Lead Engineer). Business scope pending customer approval |
 | [DEC-005](#dec-005-development-environment-and-dependencies) | 2026-12-18 | Development environment and dependencies | Sebastián (Lead Engineer) |
+| [DEC-006](#dec-006-database-conventions) | 2026-12-19 | Database conventions | Sebastián (Lead Engineer) |
 
 ### DEC-001: Preliminary technology stack
 
@@ -215,6 +216,51 @@ and continuous integration are deferred to later tasks.
   ([MQ-12](mvp-scope.md#needed-for-sprint-1)).
 
 The setup instructions are in the [README](../README.md#getting-started).
+
+### DEC-006: Database conventions
+
+- **Date:** 2026-12-19
+- **Approved by:** Sebastián (Lead Engineer)
+
+**Context:** [DEC-003](#dec-003-preliminary-relational-data-model) is conceptual. The first migration
+needed its scope, the time zone of the dates, the unit of the service duration
+([MQ-05](mvp-scope.md#resolved-internally)) and some physical details.
+
+**Options considered:** The first migration could create the four entities, or only `customers` and
+`service_orders`. No alternatives were recorded for the other conventions.
+
+**Decision:**
+
+- **Scope:** the first migration creates the four entities in DEC-003.
+- **Technology:** SQLite, SQLAlchemy and Alembic. Alembic manages the schema.
+- **Audit timestamps:** `created_at` and `updated_at` are stored in UTC.
+- **Scheduling:** `scheduled_date` and `scheduled_start_time` are interpreted in America/Bogota.
+- **Duration:** `estimated_duration` is stored in minutes. It can be empty, but a provided value must be
+  greater than zero. The database enforces it with a named check constraint,
+  `ck_service_orders_estimated_duration_positive`.
+- **History values:** `previous_values` and `new_values` are stored as JSON and can be empty.
+- **Values still TBD:** `role`, `service_category`, `priority`, `status` and `action` are stored as text,
+  and the database does not restrict their values.
+- **Text fields:** the database does not restrict empty text or text length.
+- **Account state:** `is_active` is required and has no default value.
+- **Indexes:** none, besides those of the primary keys and the unique `order_number`.
+- **Foreign keys:** enforcement is enabled on every SQLite connection.
+- **Files:** databases stay inside the repository folder and are excluded from Git.
+- **Tests:** automated tests use isolated databases, never the development one.
+
+**Consequences:**
+
+- SQLite does not store the time zone. The application converts audit timestamps to UTC, and rejects
+  those without a time zone.
+- Scheduling values are stored as local values, without conversion. Comparing them with the current time
+  requires a conversion in the application.
+- Programs that open the database directly do not enforce foreign keys unless they enable them.
+- The valid values and the validation criteria for each field remain TBD (OQ-01, OQ-11). Until they are
+  defined, the database accepts any text in those fields.
+- The content of `previous_values` and `new_values` remains TBD.
+- Adding a restriction or an index later requires a new migration.
+
+The implementation is described in [architecture.md](architecture.md#physical-implementation).
 
 ## Entry template
 

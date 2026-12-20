@@ -9,8 +9,8 @@ Project context and development guidelines for Claude.
 - **Repository:** `servihome-fsm`
 - **Nature:** simulated customer engagement; the product itself is meant to be real and
   functional, for learning and portfolio purposes.
-- **Current phase:** Sprint 1. The development environment (Issue #22) and the FastAPI application with
-  a health check (Issue #24) are authorized. See
+- **Current phase:** Sprint 1. The development environment (Issue #22), the FastAPI application with a
+  health check (Issue #24) and the database foundation (Issue #28) are authorized. See
   [Implementation authorization](#implementation-authorization).
 
 ## Team
@@ -47,8 +47,9 @@ Read the relevant document before working on a task:
 
 - Application development is authorized incrementally, through issues assigned and approved by the Lead
   Engineer. Implement only what the assigned issue covers.
-- The health check is the only endpoint authorized so far (Issue #24). Business logic, other endpoints,
-  database models and migrations need an issue that authorizes each one.
+- The health check is the only endpoint authorized so far (Issue #24). The four models in DEC-003 and
+  their first migration are authorized (Issue #28). Business logic, other endpoints, and any change to
+  the models or migrations need an issue that authorizes each one.
 - Do not implement functionality that depends on an open decision in `docs/mvp-scope.md`.
 - Do not add or update dependencies without justification and approval.
 - Playwright and Docker are deferred to later tasks. Continuous deployment is not authorized.
@@ -93,10 +94,29 @@ the repository folder:
 | Check compatibility | `python -m pip check` |
 | Run the tests | `python -m pytest` |
 | Run the application | `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000` |
+| Create or update the database | `python -m alembic upgrade head` |
+| Check that models and migrations match | `python -m alembic check` |
 | Lint | TBD |
 
 Run the development server only on `127.0.0.1`. Do not suppress the HTTPX deprecation warning in the
 tests (MQ-12).
+
+### Database
+
+The approved conventions are in `docs/decisions.md` (DEC-006).
+
+- **Schema changes:** only through Alembic migrations. Never use `Base.metadata.create_all()`.
+- **New migrations:** change the models, run `python -m alembic revision --autogenerate -m "<message>"`
+  and review the generated file. Do not edit a migration that is already in `main`.
+- **Connections:** create engines only with `create_database_engine()` in `app/core/database.py`. It
+  enables foreign keys on every connection.
+- **Audit timestamps:** UTC, with the `UtcDateTime` type. Never use a date and time without a time zone.
+- **Scheduling:** `scheduled_date` and `scheduled_start_time` are local values in America/Bogota, and
+  `estimated_duration` is in minutes, and greater than zero when provided. Do not convert them to UTC.
+- **Constraints:** give check constraints a name, and compare them with the generated migration.
+- **Tests:** use the `engine` fixture in `tests/conftest.py`, which provides an isolated database. Never
+  run tests or downgrades against the development database, `servihome.db`.
+- **Data:** fictional only. Do not commit database files or create default user credentials.
 
 ### Continuous integration
 

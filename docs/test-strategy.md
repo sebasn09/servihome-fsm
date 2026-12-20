@@ -1,7 +1,7 @@
 # Test Strategy
 
-**Status:** Preliminary strategy for the initial MVP. The only implemented tests cover the health check.
-No requirement has been verified.
+**Status:** Preliminary strategy for the initial MVP. The [implemented tests](#implemented-tests) cover
+the health check and the database foundation. No requirement has been verified.
 
 ## Objectives
 
@@ -40,6 +40,26 @@ the main paths of the critical workflows, because they are slower and need more 
 - Consider unauthorized access, invalid state transitions, simultaneous operations and failed
   database operations.
 - Add automated tests incrementally, alongside each implemented feature.
+
+### Implemented tests
+
+| Area | Test cases | Level | What they check |
+|---|---|---|---|
+| **Health check** | TC-HEALTH-001 to TC-HEALTH-003 | API | Successful response, expected JSON and an undefined endpoint |
+| **Migrations** | TC-DB-001, TC-DB-002, TC-DB-006, TC-DB-007 | Integration and database | Migration of an empty database, the four approved tables, downgrade and upgrade, and that the models match the migrations |
+| **Foreign keys** | TC-DB-003, TC-DB-008, TC-DB-009 | Integration and database | Invalid references and the deletion of a referenced user are rejected, and every connection enforces foreign keys |
+| **Order number** | TC-DB-004 | Integration and database | A repeated `order_number` is rejected |
+| **Persistence** | TC-DB-005 | Integration and database | Saved data is available from a new connection |
+| **Audit timestamps** | TC-DB-010, TC-DB-011 | Integration and database | Conversion to UTC, and rejection of values without a time zone |
+| **Estimated duration** | TC-DB-012 to TC-DB-015 | Integration and database | Empty and positive values are accepted. Zero and negative values are rejected |
+
+The database tests check the structure of the data, not the business rules, which are not implemented
+yet. Each test applies the migrations to its own temporary SQLite file inside `tests/`, which is deleted
+when the test ends.
+
+**Execution status for Issue #28:** the database tests have passed in local verification. Their
+GitHub-hosted execution is pending until the change is pushed in a pull request. See
+[Continuous integration](#continuous-integration).
 
 ## Critical workflow coverage
 
