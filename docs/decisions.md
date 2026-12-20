@@ -13,6 +13,7 @@ Log of approved project and architectural decisions.
 | [DEC-005](#dec-005-development-environment-and-dependencies) | 2026-12-18 | Development environment and dependencies | Sebastián (Lead Engineer) |
 | [DEC-006](#dec-006-database-conventions) | 2026-12-19 | Database conventions | Sebastián (Lead Engineer) |
 | [DEC-007](#dec-007-api-testing-approach) | 2026-12-19 | API testing approach | Sebastián (Lead Engineer) |
+| [DEC-008](#dec-008-service-order-creation) | 2026-12-19 | Service order creation | Sebastián (Lead Engineer). Pending customer approval |
 
 ### DEC-001: Preliminary technology stack
 
@@ -256,8 +257,8 @@ needed its scope, the time zone of the dates, the unit of the service duration
 - Scheduling values are stored as local values, without conversion. Comparing them with the current time
   requires a conversion in the application.
 - Programs that open the database directly do not enforce foreign keys unless they enable them.
-- The valid values and the validation criteria for each field remain TBD (OQ-01, OQ-11). Until they are
-  defined, the database accepts any text in those fields.
+- The database accepts any text in those fields. The application validates the categories, priorities and
+  mandatory fields when an order is created ([DEC-008](#dec-008-service-order-creation)).
 - The content of `previous_values` and `new_values` remains TBD.
 - Adding a restriction or an index later requires a new migration.
 
@@ -286,6 +287,48 @@ had to be decided before adding more API tests ([MQ-12](mvp-scope.md#resolved-in
 - The health check tests keep their identifiers and checks.
 - This approach does not test everything. Its limitations are described in
   [test-strategy.md](test-strategy.md#api-testing-approach).
+
+### DEC-008: Service order creation
+
+- **Date:** 2026-12-19
+- **Approved by:** Sebastián (Lead Engineer), internally for the initial MVP increment. Pending customer
+  approval.
+
+**Context:** Creating orders needed an identifier format, the valid values, the validation of each field
+and the initial address normalization ([MQ-02, MQ-03 and MQ-04](mvp-scope.md#resolved-internally)).
+
+**Options considered:** For the identifier, calculating the highest number plus one without protection
+was ruled out, because two orders created at the same time could receive the same one. No alternatives
+were recorded for the other decisions.
+
+**Decision:**
+
+- **Identifier:** `SRV-00001`, with a minimum of five digits. The backend generates it, and it is unique
+  even when orders are created at the same time. The numbers can have gaps. Incomplete or provisional
+  orders are never exposed.
+- **Service categories:** `plumbing`, `electrical`, `appliance_repair`, `general_maintenance` and `other`.
+- **Priorities:** `low`, `normal`, `high` and `urgent`.
+- **Mandatory fields:** `customer_id` (an existing customer), `municipality`, `original_address`,
+  `service_category`, `description` and `priority`. Blank text is rejected.
+- **Optional fields:** `address_complement` and `additional_notes`. Blank text is stored as null.
+- **Fields controlled by the backend:** the order number, status, timestamps and the copy of the
+  customer's name, phone and email. The customer record is not modified.
+- **Strict contract:** a creation request with any other field, including those controlled by the backend,
+  is rejected and nothing is saved. This applies only to service order creation.
+- **Initial state:** Pending, without technician, scheduling or completion information.
+- **Address normalization:** Calle and Cll become `Cll`, and Carrera and Cr become `Cr`, regardless of
+  case, but only when they are the first complete word of the address. The same words in any other
+  position, and other street types, do not change. Surrounding and repeated spaces are removed. The
+  original address is preserved exactly, and the municipality and address complement are kept separately.
+
+**Consequences:**
+
+- Orders can be created before duplicate detection exists, so repeated orders are not detected yet.
+- Other street types, and those after the first word, are not normalized, so some equivalent addresses
+  will not match (OQ-10).
+- If the customer requests other values or another format, existing orders may need to be updated.
+
+The implementation is described in [architecture.md](architecture.md#implemented-endpoints).
 
 ## Entry template
 

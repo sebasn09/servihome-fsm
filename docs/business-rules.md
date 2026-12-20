@@ -41,16 +41,16 @@ the administrative user performing the operation.
 
 | ID | Rule | Related requirements | Source and status | Open questions and exceptions |
 |---|---|---|---|---|
-| BR-001 | Creating an order requires customer name, contact phone, service address, municipality, service category, problem description and priority. | FR-001, FR-002: AC-001-1, AC-002-1 to AC-002-3 | Workshop, partly TBD | Validation criteria for each field are TBD (OQ-01). Valid categories and priorities are TBD (OQ-11). Municipality was added after the workshop (BQ-01). |
+| BR-001 | Creating an order requires customer name, contact phone, service address, municipality, service category, problem description and priority. | FR-001, FR-002: AC-001-1, AC-002-1 to AC-002-3 | Workshop, partly TBD | Validation criteria, categories and priorities are approved internally for the initial increment ([DEC-008](decisions.md#dec-008-service-order-creation)), pending customer approval (OQ-01, OQ-11). Municipality was added after the workshop (BQ-01). |
 | BR-002 | An order can be created without scheduling information or an assigned technician, and remains Pending. Email and additional notes are optional. | FR-001, FR-006: AC-001-1 | Workshop | OQ-12 |
 | BR-003 | Confirming an assignment requires a technician, scheduled date, start time and estimated duration. | FR-005, FR-010: AC-005-1, AC-010-1 | Workshop | OQ-12 |
-| BR-004 | Each successfully created order receives a unique identifier. | FR-004: AC-004-1 to AC-004-3 | Workshop, partly TBD | The identifier format is TBD (OQ-03). |
+| BR-004 | Each successfully created order receives a unique identifier. | FR-004: AC-004-1 to AC-004-3 | Workshop, partly TBD | The format `SRV-00001` is approved internally (DEC-008), pending customer approval (OQ-03). |
 
 ## Block 2: Address normalization and duplicate detection
 
 | ID | Rule | Related requirements | Source and status | Open questions and exceptions |
 |---|---|---|---|---|
-| BR-005 | Common Colombian address variations are normalized using `Cll` for Calle and `Cr` for Carrera. The original address is preserved. Municipality is part of address validation and normalization. | FR-002, FR-003: AC-002-1, AC-003-4, AC-003-5 | Workshop, partly TBD | The complete normalization rules and additional address types are TBD (OQ-10). BQ-01 |
+| BR-005 | Common Colombian address variations are normalized using `Cll` for Calle and `Cr` for Carrera. The original address is preserved. Municipality is part of address validation and normalization. | FR-002, FR-003: AC-002-1, AC-003-4, AC-003-5 | Workshop, partly TBD | The initial increment only normalizes Calle and Carrera, and only as the first word of the address (DEC-008). The complete normalization rules and additional address types are TBD (OQ-10). BQ-01 |
 | BR-006 | Duplicate detection compares the address and the service category. Address matching uses three components: municipality, normalized primary address and address complement. Distinct, explicitly identified units are not treated as identical addresses. | FR-003: AC-003-1, AC-003-4 | Workshop, partly TBD | Matching depends on the normalization rules that are still TBD (OQ-10). OQ-02, BQ-01 |
 | BR-007 | The operator is warned about possible duplicates among active orders: Pending, Assigned, On the way and In progress. If an address complement is missing, matching municipality, primary address and service category may trigger a warning for a potential match. Different customer names do not prevent warnings. | FR-003, FR-017: AC-003-1, AC-003-2, AC-017-5 | Workshop, partly TBD | When "may" applies is undefined (BQ-02). OQ-02, OQ-27 |
 | BR-008 | After a duplicate warning, the operator decides whether to proceed with the registration or cancel it. | FR-003: AC-003-6, AC-003-7 | Workshop | The options after a warning caused by an edit are undefined (OQ-30). |

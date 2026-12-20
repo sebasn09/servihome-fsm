@@ -5,7 +5,7 @@
 | **Project ID** | PRJ-001 |
 | **Repository** | `servihome-fsm` |
 | **Developed by** | Peter Lab |
-| **Status** | Sprint 1 in progress: customers can be registered, listed and searched through the API. There is no web interface yet |
+| **Status** | Sprint 1 in progress: customers and basic service orders can be created and consulted through the API. There is no web interface yet |
 
 ServiHome FSM is a field service management system. It is based on a **simulated customer
 engagement**, with the goal of building a real, functional software product for learning and
@@ -81,6 +81,7 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 |---|---|
 | <http://127.0.0.1:8000/health> | Health check. Returns `{"status":"ok"}` |
 | <http://127.0.0.1:8000/customers> | Registered customers. Needs the [database](#set-up-the-database) |
+| <http://127.0.0.1:8000/orders> | Service orders. Needs the [database](#set-up-the-database) |
 | <http://127.0.0.1:8000/docs> | Automatic API documentation. The page loads its styles and scripts from the internet |
 
 Press `Ctrl+C` to stop the server. It only accepts connections from the same computer. Do not expose
@@ -116,6 +117,34 @@ Create the database first. The easiest way to try these endpoints is the documen
 | `GET /customers/{customer_id}` | Get one customer |
 
 The responses are described in [docs/architecture.md](docs/architecture.md#implemented-endpoints).
+
+### Use the service order API
+
+Register a customer first, and use its `id` as `customer_id`. Use only fictional data.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /orders` | Create a pending order |
+| `GET /orders` | List the orders |
+| `GET /orders/{order_id}` | Get one order |
+
+Example of the body for `POST /orders`:
+
+```json
+{
+  "customer_id": 1,
+  "municipality": "Municipio Ficticio",
+  "original_address": "Calle 0 # 0-00",
+  "address_complement": "Apto 000",
+  "service_category": "plumbing",
+  "description": "Problema ficticio",
+  "priority": "normal",
+  "additional_notes": null
+}
+```
+
+`address_complement` and `additional_notes` are optional. A request with any other field is rejected.
+The valid categories and priorities are in [DEC-008](docs/decisions.md#dec-008-service-order-creation).
 
 ### Run the tests
 

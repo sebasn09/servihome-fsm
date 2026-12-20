@@ -178,6 +178,31 @@ The customer endpoints implement [FR-018](requirements.md#fr-018-customer-regist
 - **Transactions:** the service layer saves each registration in one transaction, which is undone if it
   fails. The repository layer does not save or undo changes by itself.
 
+#### Service orders
+
+| Endpoint | Purpose | Responses |
+|---|---|---|
+| `POST /orders` | Create a pending order for an existing customer | 201 with the order, 404 if the customer does not exist, 422 if the input is not valid |
+| `GET /orders` | List the orders, ordered by ID | 200 with a list, which can be empty |
+| `GET /orders/{order_id}` | Return one order | 200, 404 if it does not exist, 422 if the ID is not a 64-bit integer |
+
+The order endpoints follow [DEC-008](decisions.md#dec-008-service-order-creation) and cover part of FR-001,
+FR-002, FR-004 and FR-007:
+
+- **Input:** the original address is stored exactly as entered, including its spaces. The other text is
+  trimmed. `customer_id` must be a JSON integer. Any other field, including those that the backend
+  controls, is rejected with 422. The customer endpoints still ignore unknown fields.
+- **Output:** every attribute of [`service_orders`](#service_orders).
+- **Status:** a new order is stored as `pending`.
+- **Order number:** the order is first written with a random temporary number, so that the database
+  assigns its ID. The final number is built from that ID. Both writes belong to the same transaction, so
+  other connections never see the temporary number. The unique constraint remains as a second protection.
+- **Simultaneous requests:** SQLite allows one write at a time, so they wait for their turn. A request
+  that waits more than five seconds, the default limit, fails without saving anything.
+- **Address normalization:** replaces an approved street type only when it is the first complete word,
+  separated by a space. For example, `Calle 45 # 20-30 Edificio La Carrera` becomes
+  `Cll 45 # 20-30 Edificio La Carrera`.
+
 ### Preliminary directory structure
 
 This structure is preliminary and should evolve as the implementation progresses. All the directories
@@ -337,19 +362,19 @@ Service orders, including the contact information and service address used for e
 | Attribute | Type | Nullability | Notes |
 |---|---|---|---|
 | `id` | Identifier | Required | Primary key, for internal use |
-| `order_number` | Text | Required | Unique (BR-004). Format TBD (OQ-03) |
+| `order_number` | Text | Required | Unique (BR-004). Format `SRV-00001` (DEC-008) |
 | `customer_id` | Identifier | Required | Foreign key to `customers` |
 | `customer_name` | Text | Required | Preserved for this order |
 | `contact_phone` | Text | Required | Preserved for this order |
 | `contact_email` | Text | Optional | Preserved for this order |
 | `municipality` | Text | Required | Component of address matching (BR-006) |
 | `original_address` | Text | Required | As entered (BR-005) |
-| `normalized_address` | Text | Required | Component of address matching. Complete normalization rules TBD (OQ-10) |
+| `normalized_address` | Text | Required | Component of address matching. Initial normalization in DEC-008. Complete rules TBD (OQ-10) |
 | `address_complement` | Text | Optional | Component of address matching, such as an apartment |
-| `service_category` | Text | Required | Valid values TBD (OQ-11) |
+| `service_category` | Text | Required | Valid values in DEC-008 |
 | `description` | Text | Required | The customer's original problem description (BR-001). Separate from `completion_notes` |
-| `priority` | Text | Required | Valid values TBD (OQ-11) |
-| `status` | Text | Required | Proposed statuses are in BR-010. Stored values TBD |
+| `priority` | Text | Required | Valid values in DEC-008 |
+| `status` | Text | Required | Proposed statuses are in BR-010. New orders are stored as `pending`. The other stored values are TBD |
 | `technician_id` | Identifier | Optional | Foreign key to `users`. Empty when no technician is assigned |
 | `scheduled_date` | Date | Optional | Needed to confirm an assignment (BR-003). In America/Bogota (DEC-006) |
 | `scheduled_start_time` | Time | Optional | Needed to confirm an assignment (BR-003). In America/Bogota (DEC-006) |
