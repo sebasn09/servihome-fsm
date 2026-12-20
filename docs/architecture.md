@@ -58,7 +58,7 @@ PostgreSQL remains a candidate for future operational deployment, subject to eva
 ### To be defined
 
 - Authentication mechanisms: TBD ([OQ-29](requirements.md#pending-definition-or-approval))
-- Endpoint contracts: TBD
+- Endpoint contracts: TBD, except the [implemented endpoints](#implemented-endpoints)
 - Operational deployment infrastructure: TBD
 - Docker configuration: to be implemented in a later task
 
@@ -157,11 +157,31 @@ sequenceDiagram
 
 How the operator's confirmation is sent to the API is TBD, as part of the endpoint contracts.
 
+### Implemented endpoints
+
+| Endpoint | Purpose | Responses |
+|---|---|---|
+| `GET /health` | Health check | 200 |
+| `POST /customers` | Register a customer with `name`, `phone` and an optional `email` | 201 with the customer, 422 if the input is not valid |
+| `GET /customers` | List the customers in order of registration. `search` filters by part of the name or phone | 200 with a list, which can be empty |
+| `GET /customers/{customer_id}` | Return one customer | 200, 404 if it does not exist, 422 if the ID is not a 64-bit integer |
+
+The customer endpoints implement [FR-018](requirements.md#fr-018-customer-registration-and-lookup):
+
+- **Input:** the API layer removes the spaces around the name and phone, and rejects them if they are
+  empty. The phone is text, so a number is rejected. Spaces around the email are also
+  removed, and an empty email is stored as null. The format of the fields is not validated.
+- **Output:** `id`, `name`, `phone`, `email`, `created_at` and `updated_at`, with the timestamps in UTC.
+- **Search:** an empty search, or one with only spaces, returns every customer. Case is ignored only for
+  unaccented letters, because of how SQLite compares text. Accents may be considered later (OQ-34).
+- **List:** customers appear in order of registration, without pages or a maximum size.
+- **Transactions:** the service layer saves each registration in one transaction, which is undone if it
+  fails. The repository layer does not save or undo changes by itself.
+
 ### Preliminary directory structure
 
 This structure is preliminary and should evolve as the implementation progresses. All the directories
-have been created. `app/services/`, `app/repositories/`, `app/schemas/` and `app/static/` are still empty
-placeholders.
+have been created. `app/static/` is still an empty placeholder.
 
 ```text
 servihome-fsm/
@@ -430,8 +450,8 @@ SQLite migrations are not applied as a single operation. If one fails, part of i
 
 - **Customer confirmation:** where are its status and the reason for dissatisfaction stored? They
   must stay independent of `status` (BR-041).
-- **Existing customers:** how does the operator choose between an existing customer and a new one, if
-  names and phone numbers are not unique?
+- **Existing customers:** the operator can search for a customer before registering a new one (FR-018).
+  How is the customer selected when an order is created?
 - **Customer records:** who can update or delete them? No functional requirement covers this.
 - **Address matching:** are `municipality` and `address_complement` also normalized, so that
   different spellings match (OQ-10)?

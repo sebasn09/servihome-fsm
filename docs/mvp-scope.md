@@ -17,7 +17,7 @@ change any requirement or business rule: those are kept in [requirements.md](req
 
 | Functionality | Requirements | Business rules | Sprint 1 |
 |---|---|---|---|
-| Customer registration and lookup | None specific. FR-001 only includes customer information in the order (MQ-01) | None specific | Yes |
+| Customer registration and lookup | FR-018 | None specific | Yes |
 | Service order creation and validation | FR-001, FR-002 | BR-001, BR-002 | Basic |
 | Unique service order identifiers | FR-004 | BR-004 | Yes |
 | Potential duplicate detection and warnings | FR-003 | BR-005 to BR-009 | No |
@@ -60,10 +60,10 @@ does not require photographs to complete an order in the MVP (MQ-08).
 | 1 | Configure the development environment | [DEC-001](decisions.md#dec-001-preliminary-technology-stack), [DEC-005](decisions.md#dec-005-development-environment-and-dependencies) | None |
 | 2 | Initialize the FastAPI application | [DEC-002](decisions.md#dec-002-modular-monolithic-architecture) | 1 |
 | 3 | Implement the database foundation with SQLAlchemy, SQLite and Alembic | [DEC-003](decisions.md#dec-003-preliminary-relational-data-model), [DEC-006](decisions.md#dec-006-database-conventions), NFR-004 | 2 |
-| 4 | Implement customer registration and lookup | [Data model](architecture.md#customers) | 3, MQ-01 |
+| 4 | Implement customer registration and lookup | FR-018, [data model](architecture.md#customers) | 3 |
 | 5 | Implement basic service order creation and listing | FR-001, FR-002, FR-004, FR-007, BR-001, BR-002, BR-004, BR-005 | 4, MQ-02, MQ-03, MQ-04 |
 | 6 | Provide a minimal web interface | FR-007, NFR-003 | 4, 5 |
-| 7 | Implement automated tests for the delivered functionality | NFR-005, [test strategy](test-strategy.md) | Written alongside 3 to 6, MQ-12 for further API tests |
+| 7 | Implement automated tests for the delivered functionality | NFR-005, [test strategy](test-strategy.md) | Written alongside 3 to 6 |
 
 ### Boundaries
 
@@ -75,7 +75,7 @@ does not require photographs to complete an order in the MVP (MQ-08).
 Sprint 1 only covers part of some requirements, so they cannot be reported as complete:
 
 - **No access control:** AC-001-3 and NFR-001 cannot be met until authentication and authorization
-  exist.
+  exist. Anyone who can reach the application can register and consult customers.
 - **No duplicate warnings:** orders can be created without the checks in FR-003.
 - **No order history:** each history entry needs a responsible user (BR-045), and there are no
   authenticated users yet.
@@ -88,7 +88,7 @@ Each increment includes its automated tests and the interface that it needs.
 
 | Increment | Content | Reason for the order | Needs a decision on |
 |---|---|---|---|
-| **1. MVP foundation** | Sprint 1 | Base for everything else | MQ-01 to MQ-04, MQ-12 |
+| **1. MVP foundation** | Sprint 1 | Base for everything else | MQ-02 to MQ-04 |
 | **2. Access and history** | Authentication, roles, accounts and order history | Later operations need an identified user, permissions and a history entry | OQ-06, OQ-15, OQ-29, BQ-07, BQ-09, MQ-09 |
 | **3. Duplicate detection** | Address matching, warnings and operator decisions | High customer priority, and only depends on order creation | OQ-02, OQ-10, BQ-02, MQ-10 |
 | **4. Assignment and execution** | Technician assignment, scheduling conflicts, status tracking, technician interface and completion notes | Needs technician accounts and permissions | OQ-09, OQ-13, OQ-14, BQ-03, BQ-04, BQ-12, MQ-10, MQ-11 |
@@ -108,11 +108,9 @@ These decisions are not resolved here. `OQ` and `BQ` questions are defined in
 
 | ID | Decision needed | Why it blocks | Related |
 |---|---|---|---|
-| MQ-01 | Define a requirement for customer registration and lookup: which fields are used to search, and how the operator chooses between an existing customer and a new one | No requirement or acceptance criteria exist, so it cannot be verified | FR-001 |
 | MQ-02 | Define the identifier format | `order_number` is required and unique in every order | OQ-03 |
 | MQ-03 | Define the service categories, the priorities and the validation criteria for each field | Both values are required to create an order | OQ-01, OQ-11 |
 | MQ-04 | Confirm whether normalizing only Calle and Carrera is enough for Sprint 1 | `normalized_address` is required, but the complete rules are TBD | OQ-10, BR-005 |
-| MQ-12 | Decide whether to keep HTTPX for the API tests or approve `httpx2`. **Limited internal decision:** HTTPX 0.29.0 is kept for the health check tests in Issue #24 only | FastAPI's test client shows a warning that using HTTPX is deprecated. The follow-up stays open and must be decided before expanding the API test coverage | DEC-005 |
 
 ### Needed for later increments
 
@@ -126,10 +124,12 @@ These decisions are not resolved here. `OQ` and `BQ` questions are defined in
 
 | ID | Decision | State | Related |
 |---|---|---|---|
+| MQ-01 | Customers can be registered, listed, searched by part of the name or phone, and retrieved by ID. The name and phone are mandatory, and the email is optional. Names and phones are not unique, and customers are never merged automatically. For the initial increment, the search does not consider accents (OQ-34), an empty search lists every customer, the list follows the order of registration, and an empty email is stored as null | Resolved internally by the Lead Engineer, pending customer approval | FR-018 |
 | MQ-05 | The first migration creates all four entities. Audit timestamps are stored in UTC, scheduling dates and times are interpreted in America/Bogota, and the estimated duration is stored in minutes | Resolved internally by the Lead Engineer | DEC-003, DEC-006 |
 | MQ-06 | Use Python 3.14.10 and the dependency versions pinned in `requirements.txt` | Resolved internally by the Lead Engineer | DEC-001, DEC-005 |
 | MQ-07 | Application development is authorized incrementally. Each part needs an assigned and approved issue | Resolved internally by the Lead Engineer | [CLAUDE.md](../CLAUDE.md#implementation-authorization) |
 | MQ-08 | BR-040 is not enforced in the MVP, so an order can be completed without a photograph | Resolved internally by the Lead Engineer, pending customer approval | BR-040, FR-014, AC-014-3 |
+| MQ-12 | Keep the installed HTTPX version, and use its `AsyncClient` with `ASGITransport` for the API tests | Resolved internally by the Lead Engineer | DEC-005, DEC-007 |
 
 ### Needed from the customer
 

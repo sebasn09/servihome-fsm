@@ -12,6 +12,7 @@ Log of approved project and architectural decisions.
 | [DEC-004](#dec-004-preliminary-mvp-scope) | 2026-12-18 | Preliminary MVP scope | Sebastián (Lead Engineer). Business scope pending customer approval |
 | [DEC-005](#dec-005-development-environment-and-dependencies) | 2026-12-18 | Development environment and dependencies | Sebastián (Lead Engineer) |
 | [DEC-006](#dec-006-database-conventions) | 2026-12-19 | Database conventions | Sebastián (Lead Engineer) |
+| [DEC-007](#dec-007-api-testing-approach) | 2026-12-19 | API testing approach | Sebastián (Lead Engineer) |
 
 ### DEC-001: Preliminary technology stack
 
@@ -213,7 +214,7 @@ and continuous integration are deferred to later tasks.
 - Adding or updating a dependency needs justification and approval.
 - **Follow-up before implementing API tests:** FastAPI's test client works with HTTPX 0.29.0, but shows
   a warning that this use is deprecated and recommends `httpx2`, which is not an approved dependency
-  ([MQ-12](mvp-scope.md#needed-for-sprint-1)).
+  (MQ-12). Resolved in [DEC-007](#dec-007-api-testing-approach).
 
 The setup instructions are in the [README](../README.md#getting-started).
 
@@ -261,6 +262,30 @@ needed its scope, the time zone of the dates, the unit of the service duration
 - Adding a restriction or an index later requires a new migration.
 
 The implementation is described in [architecture.md](architecture.md#physical-implementation).
+
+### DEC-007: API testing approach
+
+- **Date:** 2026-12-19
+- **Approved by:** Sebastián (Lead Engineer)
+
+**Context:** FastAPI's test client shows a warning that using it with HTTPX is deprecated. The approach
+had to be decided before adding more API tests ([MQ-12](mvp-scope.md#resolved-internally)).
+
+**Options considered:**
+
+- **HTTPX `AsyncClient` with `ASGITransport`:** uses the installed packages and does not need the
+  deprecated test client. The tests must be asynchronous.
+- **`httpx2` with the test client:** recommended by the warning, but adds a dependency.
+
+**Decision:** Keep the installed HTTPX version, and call the application with `AsyncClient` and
+`ASGITransport`. The tests run with AnyIO, which is already installed, and its asyncio backend.
+
+**Consequences:**
+
+- The deprecation warning no longer appears, and no dependency was added.
+- The health check tests keep their identifiers and checks.
+- This approach does not test everything. Its limitations are described in
+  [test-strategy.md](test-strategy.md#api-testing-approach).
 
 ## Entry template
 

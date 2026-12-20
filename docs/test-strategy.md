@@ -1,7 +1,8 @@
 # Test Strategy
 
 **Status:** Preliminary strategy for the initial MVP. The [implemented tests](#implemented-tests) cover
-the health check and the database foundation. No requirement has been verified.
+the health check, the database foundation, and customer registration and lookup (FR-018). No other
+requirement is covered yet.
 
 ## Objectives
 
@@ -13,7 +14,7 @@ the health check and the database foundation. No requirement has been verified.
 
 Testing is risk-based: it focuses first on the
 [critical workflows](#critical-workflow-coverage). Detailed test cases are created when each feature
-is developed. This document does not list cases for all 91 acceptance criteria in
+is developed. This document does not list cases for all 97 acceptance criteria in
 [requirements.md](requirements.md).
 
 There is no code coverage target. Coverage is judged by the risks, requirements and business rules
@@ -25,7 +26,7 @@ that are tested.
 |---|---|---|---|
 | **Unit** | Pytest | Business logic in the service layer, such as address normalization and status transitions | Developer of the feature |
 | **Integration and database** | Pytest | Services and repositories working with a test database: constraints, saved data and failed operations | Developer of the feature |
-| **API** | Pytest | Endpoints: input validation, authentication, permissions and responses | Developer of the feature |
+| **API** | Pytest and HTTPX | Endpoints: input validation, authentication, permissions and responses | Developer of the feature |
 | **End-to-end** | Playwright | Complete workflows in the browser, including mobile screen sizes | Developer of the feature |
 | **Manual and exploratory** | None | Usability, unexpected behavior and situations that are not automated | Lead Engineer |
 
@@ -52,14 +53,32 @@ the main paths of the critical workflows, because they are slower and need more 
 | **Persistence** | TC-DB-005 | Integration and database | Saved data is available from a new connection |
 | **Audit timestamps** | TC-DB-010, TC-DB-011 | Integration and database | Conversion to UTC, and rejection of values without a time zone |
 | **Estimated duration** | TC-DB-012 to TC-DB-015 | Integration and database | Empty and positive values are accepted. Zero and negative values are rejected |
+| **Customers** | TC-018-01 to TC-018-12, TC-018-14 | API | FR-018: registration, optional and trimmed email, mandatory fields, persistence, listing, search, retrieval by ID and repeated information. The ID tests include the limits of the 64-bit range that SQLite supports: 404 inside it, and 422 outside it |
+| **Failed registration** | TC-018-13 | Integration and database | NFR-004: nothing is saved when a registration fails |
 
-The database tests check the structure of the data, not the business rules, which are not implemented
-yet. Each test applies the migrations to its own temporary SQLite file inside `tests/`, which is deleted
-when the test ends.
+The database and API tests apply the migrations to their own temporary SQLite file inside `tests/`,
+which is deleted when each test ends.
 
-**Execution status for Issue #28:** the database tests have passed in local verification. Their
-GitHub-hosted execution is pending until the change is pushed in a pull request. See
-[Continuous integration](#continuous-integration).
+Execution status ([local and GitHub-hosted results](#continuous-integration) are different evidence):
+
+| Change | Local verification | GitHub-hosted execution |
+|---|---|---|
+| Issue #28: database foundation | Passed | Passed for the pull request and for `main`. Confirmed by the Lead Engineer |
+| Issue #30: customers and adapted health check tests | Passed | Pending until the change is pushed in a pull request |
+
+### API testing approach
+
+The API tests call the application with the HTTPX `AsyncClient` and `ASGITransport`
+([DEC-007](decisions.md#dec-007-api-testing-approach)). They replace the application's database session
+with one for the isolated database.
+
+This approach has limitations:
+
+- **No server or network:** Uvicorn, ports and real connections are not tested.
+- **No startup or shutdown code:** `ASGITransport` does not run it. The application has none yet.
+- **Unexpected errors:** they are raised in the test, instead of being returned as a response with
+  status 500.
+- **One backend:** the tests only run with asyncio, not with the other backend that AnyIO supports.
 
 ## Critical workflow coverage
 
@@ -169,7 +188,7 @@ Limitations:
 
 | Question | Affects |
 |---|---|
-| 36 of the 91 acceptance criteria are marked as pending. Which can be updated with the decisions already recorded in [business-rules.md](business-rules.md)? | All workflows |
+| 36 of the 97 acceptance criteria are marked as pending. Which can be updated with the decisions already recorded in [business-rules.md](business-rules.md)? | All workflows |
 | Which workflows are confirmed for the final MVP (OQ-26)? | All workflows |
 | What are the validation criteria for each mandatory field (OQ-01)? | Workflow 2 |
 | When is a warning shown if the address complement is missing (BQ-02)? | Workflow 3 |

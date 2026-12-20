@@ -5,7 +5,7 @@
 | **Project ID** | PRJ-001 |
 | **Repository** | `servihome-fsm` |
 | **Developed by** | Peter Lab |
-| **Status** | Sprint 1 in progress: the application has a health check and a database foundation, with no business functionality yet |
+| **Status** | Sprint 1 in progress: customers can be registered, listed and searched through the API. There is no web interface yet |
 
 ServiHome FSM is a field service management system. It is based on a **simulated customer
 engagement**, with the goal of building a real, functional software product for learning and
@@ -80,6 +80,7 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 | Address | Content |
 |---|---|
 | <http://127.0.0.1:8000/health> | Health check. Returns `{"status":"ok"}` |
+| <http://127.0.0.1:8000/customers> | Registered customers. Needs the [database](#set-up-the-database) |
 | <http://127.0.0.1:8000/docs> | Automatic API documentation. The page loads its styles and scripts from the internet |
 
 Press `Ctrl+C` to stop the server. It only accepts connections from the same computer. Do not expose
@@ -102,6 +103,20 @@ Run `upgrade head` before `check`. The health check works without a database.
 `python -m alembic downgrade` can delete tables and their data. Do not run it on a database that you
 want to keep.
 
+### Use the customer API
+
+Create the database first. The easiest way to try these endpoints is the documentation page at
+<http://127.0.0.1:8000/docs>. Use only fictional data.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /customers` | Register a customer. `name` and `phone` are mandatory, and `email` is optional |
+| `GET /customers` | List the customers |
+| `GET /customers?search=<text>` | Find customers by part of their name or phone |
+| `GET /customers/{customer_id}` | Get one customer |
+
+The responses are described in [docs/architecture.md](docs/architecture.md#implemented-endpoints).
+
 ### Run the tests
 
 With the virtual environment active:
@@ -110,11 +125,8 @@ With the virtual environment active:
 python -m pytest
 ```
 
-The database tests use temporary databases inside `tests/`, which are deleted when each test ends. They
-do not use the development database.
-
-The tests show a deprecation warning about HTTPX. It is known and tracked as MQ-12 in the
-[MVP scope](docs/mvp-scope.md#needed-for-sprint-1).
+The tests use temporary databases inside `tests/`, which are deleted when each test ends. They do not
+use the development database.
 
 ## Continuous integration
 

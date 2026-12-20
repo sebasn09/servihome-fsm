@@ -1,15 +1,18 @@
 """Shared fixtures. Every database test uses its own temporary SQLite file."""
 
 import tempfile
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import Engine
+from sqlalchemy.orm import Session
 
-from app.core.database import PROJECT_ROOT, create_database_engine, sqlite_url
+from app.core.database import PROJECT_ROOT, create_database_engine, get_session, sqlite_url
+from app.main import app
 
 
 @pytest.fixture
@@ -40,3 +43,27 @@ def engine(empty_engine: Engine, alembic_config: Config) -> Engine:
     """Engine for an isolated database with every migration applied."""
     command.upgrade(alembic_config, "head")
     return empty_engine
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    """Run the asynchronous tests with asyncio."""
+    return "asyncio"
+
+
+@pytest.fixture
+async def client(engine: Engine) -> AsyncIterator[AsyncClient]:
+    """HTTP client that calls the application directly, using the isolated database."""
+
+    def get_test_session() -> Iterator[Session]:
+        with Session(engine) as session:
+            yield session
+
+    app.dependency_overrides[get_session] = get_test_session
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.pop(get_session)
