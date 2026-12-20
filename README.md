@@ -5,7 +5,7 @@
 | **Project ID** | PRJ-001 |
 | **Repository** | `servihome-fsm` |
 | **Developed by** | Peter Lab |
-| **Status** | Sprint 1 in progress: customers and basic service orders can be created and consulted through the API. There is no web interface yet |
+| **Status** | Sprint 1 in progress: customers and basic service orders can be registered and consulted in a local web interface. It is a prototype without authentication, not ready for production |
 
 ServiHome FSM is a field service management system. It is based on a **simulated customer
 engagement**, with the goal of building a real, functional software product for learning and
@@ -79,6 +79,7 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 | Address | Content |
 |---|---|
+| <http://127.0.0.1:8000/> | [Web interface](#use-the-web-interface), in Spanish. Needs the [database](#set-up-the-database) |
 | <http://127.0.0.1:8000/health> | Health check. Returns `{"status":"ok"}` |
 | <http://127.0.0.1:8000/customers> | Registered customers. Needs the [database](#set-up-the-database) |
 | <http://127.0.0.1:8000/orders> | Service orders. Needs the [database](#set-up-the-database) |
@@ -103,6 +104,18 @@ Run `upgrade head` before `check`. The health check works without a database.
 
 `python -m alembic downgrade` can delete tables and their data. Do not run it on a database that you
 want to keep.
+
+### Use the web interface
+
+1. [Create the database](#set-up-the-database).
+2. [Run the application](#run-the-application) and open <http://127.0.0.1:8000/>.
+3. In **Clientes**, register a customer with **Nuevo cliente**. Use only fictional data.
+4. In **Órdenes de servicio**, create an order for that customer with **Nueva orden**.
+
+Select a customer name or an order number to see its details. There is nothing to build or install: the
+application serves the HTML, CSS and JavaScript files in `app/static/`. Reload the page after changing
+them. Records cannot be edited or deleted yet. The other limitations are in
+[docs/architecture.md](docs/architecture.md#web-interface).
 
 ### Use the customer API
 

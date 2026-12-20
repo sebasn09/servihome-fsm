@@ -1,8 +1,9 @@
 # Test Strategy
 
 **Status:** Preliminary strategy for the initial MVP. The [implemented tests](#implemented-tests) cover
-the health check, the database foundation, customer registration and lookup (FR-018), and
-[part of the service order requirements](#service-order-coverage). No other requirement is covered yet.
+the health check, the database foundation, customer registration and lookup (FR-018),
+[part of the service order requirements](#service-order-coverage), and the files of the web interface. No
+other requirement is covered yet.
 
 ## Objectives
 
@@ -60,6 +61,7 @@ the main paths of the critical workflows, because they are slower and need more 
 | **Address normalization** | TC-003-05, TC-003-09, TC-003-13 to TC-003-16 | Unit, API | Approved street types only as the first word, repeated spaces, words that must not change, and preservation of the original address |
 | **Failed order creation** | TC-001-10 | Integration and database | NFR-004: nothing is saved when a step fails, and the next order can be created |
 | **Failed registration** | TC-018-13 | Integration and database | NFR-004: nothing is saved when a registration fails |
+| **Web interface files** | TC-WEB-001 to TC-WEB-005 | API, static check of the files | The page and every file that it uses are served with the right type, files outside `app/static/` are not, the code has no external addresses or HTML insertion, and the API routes are preserved |
 
 The database and API tests apply the migrations to their own temporary SQLite file inside `tests/`,
 which is deleted when each test ends.
@@ -70,7 +72,8 @@ Execution status ([local and GitHub-hosted results](#continuous-integration) are
 |---|---|---|
 | Issue #28: database foundation | Passed | Passed for the pull request and for `main`. Confirmed by the Lead Engineer |
 | Issue #30: customers and adapted health check tests | Passed | Passed for the pull request (run 50562322835) and for `main` (run 50562622352), with 61 tests |
-| Issue #32: service order creation and lookup | Passed | Pending until the change is pushed in a pull request |
+| Issue #32: service order creation and lookup | Passed | Passed for the pull request (run 50566343602) and for `main` (run 50566591686), with 185 tests |
+| Issue #34: web interface files | Passed | Pending until the change is pushed in a pull request |
 
 ### Service order coverage
 
@@ -87,7 +90,32 @@ Passing these tests does not mean that the customer has approved the criteria. T
 | AC-003-5 | Covered | TC-003-09 |
 | AC-004-1, AC-004-2 | Covered | TC-001-01, TC-004-01 to TC-004-04 |
 | AC-004-3 | Covered with the internal format in DEC-008 | TC-004-01 |
-| AC-007-1, AC-007-2 | Partial. The API lists every order, but there is no portal, assignment or status change | TC-001-06 |
+| AC-007-1, AC-007-2 | Partial. The API and the web interface list every order, but there is no assignment or status change | TC-001-06 and [manual validation](#web-interface-validation) |
+| AC-007-3 | Not covered. There is no authentication yet | None |
+
+### Web interface validation
+
+Pytest does not run JavaScript, and Playwright is deferred. Until then, the behavior of the interface is
+checked in a browser, with a temporary database. On 2026-12-19, Claude checked these scenarios in the
+Chromium browser of the Claude desktop app. The failed and slow responses were simulated in the page,
+except for the stopped server:
+
+| Area | Scenarios checked |
+|---|---|
+| **Customers** | Registration with and without email, list, search, search without results, and details |
+| **Orders** | Creation with each priority, order number and backend information, list, details, and customer selector |
+| **Errors** | 404, 422, 500, unreadable response and stopped server. The values stay in the form, and there is one request for each attempt |
+| **Simultaneous requests** | A repeated submission sends one request, and a slow search does not replace a newer one |
+| **Security** | HTML entered as text is shown as text, and every request goes to the same origin |
+| **Keyboard** | Form completion and submission, visible focus, closing with Escape, and return of the focus |
+| **Screen sizes** | 1586, 1024 and 375 pixels wide, without horizontal scrolling at 375 |
+
+These scenarios still need manual verification:
+
+- Other browsers, such as Firefox and Safari, and real mobile devices.
+- A screen reader, high contrast and 200% zoom.
+- Long lists and very long texts.
+- The complete flow with the development database, by the Lead Engineer.
 
 ### API testing approach
 

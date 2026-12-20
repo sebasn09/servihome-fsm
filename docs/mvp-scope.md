@@ -62,7 +62,7 @@ does not require photographs to complete an order in the MVP (MQ-08).
 | 3 | Implement the database foundation with SQLAlchemy, SQLite and Alembic | [DEC-003](decisions.md#dec-003-preliminary-relational-data-model), [DEC-006](decisions.md#dec-006-database-conventions), NFR-004 | 2 |
 | 4 | Implement customer registration and lookup | FR-018, [data model](architecture.md#customers) | 3 |
 | 5 | Implement basic service order creation and listing | FR-001, FR-002, FR-004, FR-007, BR-001, BR-002, BR-004, BR-005, [DEC-008](decisions.md#dec-008-service-order-creation) | 4 |
-| 6 | Provide a minimal web interface | FR-007, NFR-003 | 4, 5 |
+| 6 | Provide a minimal web interface | FR-007, NFR-003, [architecture](architecture.md#web-interface) | 4, 5 |
 | 7 | Implement automated tests for the delivered functionality | NFR-005, [test strategy](test-strategy.md) | Written alongside 3 to 6 |
 
 ### Boundaries
@@ -77,6 +77,9 @@ Sprint 1 only covers part of some requirements, so they cannot be reported as co
 - **No access control:** AC-001-3 and NFR-001 cannot be met until authentication and authorization
   exist. Anyone who can reach the application can register and consult customers
   and service orders.
+- **Local prototype:** the web interface only covers customers and basic service orders, and is not ready
+  for production. AC-007-3 is not met, because it does not distinguish technicians from other users. Its
+  remaining limitations are in [architecture.md](architecture.md#web-interface).
 - **No duplicate warnings:** orders can be created without the checks in FR-003.
 - **No order history:** each history entry needs a responsible user (BR-045), and there are no
   authenticated users yet.
