@@ -1,8 +1,8 @@
 # Test Strategy
 
 **Status:** Preliminary strategy for the initial MVP. The [implemented tests](#implemented-tests) cover
-the health check, the database foundation, and customer registration and lookup (FR-018). No other
-requirement is covered yet.
+the health check, the database foundation, customer registration and lookup (FR-018), and
+[part of the service order requirements](#service-order-coverage). No other requirement is covered yet.
 
 ## Objectives
 
@@ -54,6 +54,11 @@ the main paths of the critical workflows, because they are slower and need more 
 | **Audit timestamps** | TC-DB-010, TC-DB-011 | Integration and database | Conversion to UTC, and rejection of values without a time zone |
 | **Estimated duration** | TC-DB-012 to TC-DB-015 | Integration and database | Empty and positive values are accepted. Zero and negative values are rejected |
 | **Customers** | TC-018-01 to TC-018-12, TC-018-14 | API | FR-018: registration, optional and trimmed email, mandatory fields, persistence, listing, search, retrieval by ID and repeated information. The ID tests include the limits of the 64-bit range that SQLite supports: 404 inside it, and 422 outside it |
+| **Order creation and lookup** | TC-001-01 to TC-001-09, TC-001-11 | API | Creation, saved data, initial state, copy of the customer's information, rejection of unknown fields and of those controlled by the backend, listing and retrieval by ID, including the limits of the 64-bit range |
+| **Order validation** | TC-002-01 to TC-002-06 | API | Mandatory fields, invalid values, unknown customers, approved values, and trimmed or blank text |
+| **Order number** | TC-004-01 to TC-004-04 | API, integration and database | Format, orders created at the same time, and that incomplete orders are not visible |
+| **Address normalization** | TC-003-05, TC-003-09, TC-003-13 to TC-003-16 | Unit, API | Approved street types only as the first word, repeated spaces, words that must not change, and preservation of the original address |
+| **Failed order creation** | TC-001-10 | Integration and database | NFR-004: nothing is saved when a step fails, and the next order can be created |
 | **Failed registration** | TC-018-13 | Integration and database | NFR-004: nothing is saved when a registration fails |
 
 The database and API tests apply the migrations to their own temporary SQLite file inside `tests/`,
@@ -64,7 +69,25 @@ Execution status ([local and GitHub-hosted results](#continuous-integration) are
 | Change | Local verification | GitHub-hosted execution |
 |---|---|---|
 | Issue #28: database foundation | Passed | Passed for the pull request and for `main`. Confirmed by the Lead Engineer |
-| Issue #30: customers and adapted health check tests | Passed | Pending until the change is pushed in a pull request |
+| Issue #30: customers and adapted health check tests | Passed | Passed for the pull request (run 50562322835) and for `main` (run 50562622352), with 61 tests |
+| Issue #32: service order creation and lookup | Passed | Pending until the change is pushed in a pull request |
+
+### Service order coverage
+
+Passing these tests does not mean that the customer has approved the criteria. Those marked as pending in
+[requirements.md](requirements.md) keep that mark.
+
+| Criterion | State | Test cases |
+|---|---|---|
+| AC-001-1 | Partial. The priority and service details are covered, but scheduling information is not accepted yet | TC-001-01 |
+| AC-001-2 | Covered through the API | TC-001-01, TC-001-07 |
+| AC-001-3 | Not covered. There is no authentication yet | None |
+| AC-002-1 to AC-002-3 | Covered with the internal rules in DEC-008 | TC-002-01 to TC-002-06 |
+| AC-003-4 | Partial. Only the normalization is covered, not the comparison between orders | TC-003-05 |
+| AC-003-5 | Covered | TC-003-09 |
+| AC-004-1, AC-004-2 | Covered | TC-001-01, TC-004-01 to TC-004-04 |
+| AC-004-3 | Covered with the internal format in DEC-008 | TC-004-01 |
+| AC-007-1, AC-007-2 | Partial. The API lists every order, but there is no portal, assignment or status change | TC-001-06 |
 
 ### API testing approach
 
@@ -190,7 +213,7 @@ Limitations:
 |---|---|
 | 36 of the 97 acceptance criteria are marked as pending. Which can be updated with the decisions already recorded in [business-rules.md](business-rules.md)? | All workflows |
 | Which workflows are confirmed for the final MVP (OQ-26)? | All workflows |
-| What are the validation criteria for each mandatory field (OQ-01)? | Workflow 2 |
+| Does the customer approve the validation criteria for each mandatory field (OQ-01)? | Workflow 2 |
 | When is a warning shown if the address complement is missing (BQ-02)? | Workflow 3 |
 | What should happen when simultaneous operations conflict? | Workflows 3 and 4 |
 | Photographic evidence is a completion requirement (BR-040), but its storage is not defined. Is it part of the completion tests for the MVP? | Workflow 4 |

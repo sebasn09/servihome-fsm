@@ -10,8 +10,9 @@ Project context and development guidelines for Claude.
 - **Nature:** simulated customer engagement; the product itself is meant to be real and
   functional, for learning and portfolio purposes.
 - **Current phase:** Sprint 1. The development environment (Issue #22), the FastAPI application with a
-  health check (Issue #24), the database foundation (Issue #28), and customer registration and lookup
-  (Issue #30) are authorized. See [Implementation authorization](#implementation-authorization).
+  health check (Issue #24), the database foundation (Issue #28), customer registration and lookup
+  (Issue #30), and basic service order creation and lookup (Issue #32) are authorized. See
+  [Implementation authorization](#implementation-authorization).
 
 ## Team
 
@@ -47,9 +48,10 @@ Read the relevant document before working on a task:
 
 - Application development is authorized incrementally, through issues assigned and approved by the Lead
   Engineer. Implement only what the assigned issue covers.
-- The authorized endpoints are the health check (Issue #24) and customer registration, listing, search
-  and retrieval (Issue #30). The four models in DEC-003 and their first migration are authorized
-  (Issue #28). Other business logic and endpoints, including editing or deleting customers, and any
+- The authorized endpoints are the health check (Issue #24), customer registration, listing, search and
+  retrieval (Issue #30), and service order creation, listing and retrieval (Issue #32). The four models in
+  DEC-003 and their first migration are authorized (Issue #28). Other business logic and endpoints,
+  including editing or deleting records, duplicate detection, assignment and status changes, and any
   change to the models or migrations need an issue that authorizes each one.
 - Do not implement functionality that depends on an open decision in `docs/mvp-scope.md`.
 - Do not add or update dependencies without justification and approval.
@@ -106,9 +108,20 @@ Run the development server only on `127.0.0.1`.
 Follow the structure of the customer functionality:
 
 - **`app/api/`:** endpoints, input validation and HTTP responses. No database queries.
-- **`app/schemas/`:** Pydantic input and output.
+- **`app/schemas/`:** Pydantic input and output. Reuse the field types in `app/schemas/types.py`, such as
+  `RecordId` for every ID received from a request.
 - **`app/services/`:** business logic and transactions, with `with session.begin():` for each write.
 - **`app/repositories/`:** SQLAlchemy queries, always parameterized. They never commit or roll back.
+
+### Service orders
+
+The approved rules are in `docs/decisions.md` (DEC-008).
+
+- Create orders only with `create_order()` in `app/services/orders.py`. Never calculate an order number
+  from the highest existing one.
+- The creation request rejects unknown fields. Do not add fields that the backend controls to it.
+- Keep the original address exactly as entered. Only its first word is normalized as a street type. Do not
+  add street types or positions without approval (OQ-10).
 
 ### API tests
 

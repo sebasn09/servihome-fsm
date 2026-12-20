@@ -3,20 +3,15 @@
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, HTTPException, Query, status
 
-from app.core.database import get_session
+from app.api.dependencies import SessionDependency
 from app.models import Customer
 from app.schemas.customer import CustomerCreate, CustomerRead
+from app.schemas.types import RecordId
 from app.services import customers
 
-# SQLite integers have 64 bits. A value outside this range causes an internal error.
-MIN_ID = -(2**63)
-MAX_ID = 2**63 - 1
-
 router = APIRouter(prefix="/customers", tags=["customers"])
-SessionDependency = Annotated[Session, Depends(get_session)]
 
 
 @router.post("", response_model=CustomerRead, status_code=status.HTTP_201_CREATED)
@@ -39,9 +34,7 @@ def list_customers(
     response_model=CustomerRead,
     responses={status.HTTP_404_NOT_FOUND: {"description": "Customer not found"}},
 )
-def get_customer(
-    customer_id: Annotated[int, Path(ge=MIN_ID, le=MAX_ID)], session: SessionDependency
-) -> Customer:
+def get_customer(customer_id: RecordId, session: SessionDependency) -> Customer:
     """Return one customer."""
     customer = customers.get_customer(session, customer_id)
     if customer is None:

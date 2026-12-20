@@ -82,8 +82,9 @@ customer information, service details, address, priority and scheduling informat
 | **Open questions** | OQ-01 |
 
 **Description:** The system validates required information before creating a service order and
-informs the operator when mandatory information is missing or invalid. The mandatory field list
-is TBD.
+informs the operator when mandatory information is missing or invalid. The fields and values used in
+the initial increment are in [DEC-008](decisions.md#dec-008-service-order-creation), pending customer
+approval. Requests with fields that are not part of the creation contract are also rejected.
 
 **Acceptance criteria:**
 
@@ -145,7 +146,8 @@ Common Colombian address variations are normalized using `Cll` for Calle and `Cr
 | **Open questions** | OQ-03 |
 
 **Description:** The system assigns a unique identifier to each successfully created service order.
-The final format is TBD. Example: `SRV-00001`.
+The format approved internally is `SRV-00001`, with a minimum of five digits
+([DEC-008](decisions.md#dec-008-service-order-creation)). It is pending customer approval.
 
 **Acceptance criteria:**
 
@@ -698,16 +700,14 @@ Questions keep their original ID when their state changes:
 | State | Questions |
 |---|---|
 | **Resolved** | OQ-23, OQ-24 |
-| **Partially resolved** | OQ-19, OQ-20, OQ-21, OQ-22, OQ-25 |
-| **Open** | OQ-01 to OQ-18, OQ-26 to OQ-34 |
+| **Partially resolved** | OQ-01, OQ-03, OQ-10, OQ-11, OQ-19, OQ-20, OQ-21, OQ-22, OQ-25 |
+| **Open** | OQ-02, OQ-04 to OQ-09, OQ-12 to OQ-18, OQ-26 to OQ-34 |
 
 ### Pending definition or approval
 
 | ID | Question | Affects | Answer |
 |---|---|---|---|
-| OQ-01 | Which fields are mandatory, and what makes each one invalid? | FR-002 | TBD |
 | OQ-02 | Does the customer approve the detailed duplicate detection rules? | FR-003 | TBD |
-| OQ-03 | What is the final service order identifier format? | FR-004 | TBD |
 | OQ-04 | Which status transitions are allowed, and how does rescheduling work? To be addressed in Issue #3. | FR-005, FR-006, FR-017 | TBD |
 | OQ-05 | Should a scheduling conflict prevent the assignment or allow an authorized override? If so, who can authorize it? | FR-010, FR-017 | TBD |
 | OQ-06 | What is the final permission matrix, including equivalent permissions for Carlos and Laura and restrictions on permanent deletion? | FR-011, FR-016, FR-017 | TBD |
@@ -724,8 +724,6 @@ Questions keep their original ID when their state changes:
 
 | ID | Question | Affects | Answer |
 |---|---|---|---|
-| OQ-10 | Which address variations must be recognized besides Calle and Carrera? How are different units at the same address, such as apartments, treated? | FR-003 | TBD |
-| OQ-11 | What are the valid service categories and order priorities? | FR-001, FR-003 | TBD |
 | OQ-12 | Is scheduling information required when an order is created? Does it include the estimated duration, and what happens if an order is assigned without it? | FR-001, FR-005, FR-010 | TBD |
 | OQ-13 | Which statuses make an assignment active? Does an assignment that starts exactly when another ends count as an overlap? | FR-010 | TBD |
 | OQ-14 | Which statuses can each role set? Can administrative users complete an order, and do the notes and photograph requirements then apply? | FR-006, FR-008, FR-013, FR-014 | TBD |
@@ -752,6 +750,10 @@ Questions keep their original ID when their state changes:
 
 | ID | Original finding | Lead Engineer's answer | Still open | Affects |
 |---|---|---|---|---|
+| OQ-01 | Which fields are mandatory, and what makes each one invalid? | The fields and their validation are defined for the initial increment in [DEC-008](decisions.md#dec-008-service-order-creation). | Customer approval. | FR-002 |
+| OQ-03 | What is the final service order identifier format? | `SRV-00001`, with a minimum of five digits (DEC-008). | Customer approval. | FR-004 |
+| OQ-10 | Which address variations must be recognized besides Calle and Carrera? How are different units at the same address, such as apartments, treated? | The initial increment only normalizes repeated spaces, and Calle, Cll, Carrera and Cr when they are the first word of the address. The address complement is a separate field (DEC-008). | Other street types and abbreviations, such as Cra or Kr. Street types after the first word. Normalization of the municipality and complement. | FR-003 |
+| OQ-11 | What are the valid service categories and order priorities? | Five categories and four priorities are approved internally (DEC-008). | Customer approval. | FR-001, FR-003 |
 | OQ-19 | The seven statuses are attributed to discovery, but the project overview does not record them. | The statuses come from the original customer conversation. | Traceability gap: the project overview does not contain the complete status list. | FR-006 |
 | OQ-20 | Four requirements cite internal engineering decisions, but [decisions.md](decisions.md) records none. | The decisions will be consolidated in a separate documentation task. | The consolidation itself. | FR-003, FR-010, FR-011, FR-015 |
 | OQ-21 | Three roles are proposed, but two may have the same permissions. The 8 technicians and Laura account for 9 of the 12 employees. | Separate roles for Carlos and Laura are intentional, even with potentially equivalent permissions. | Final permissions (OQ-06) and access for other employees. | FR-011 |
