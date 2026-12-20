@@ -2,9 +2,10 @@
 
 **Status:** The preliminary technology stack
 ([DEC-001](decisions.md#dec-001-preliminary-technology-stack)), the architecture
-([DEC-002](decisions.md#dec-002-modular-monolithic-architecture)) and the preliminary data model
-([DEC-003](decisions.md#dec-003-preliminary-relational-data-model)) are approved. Details marked TBD
-are not defined yet.
+([DEC-002](decisions.md#dec-002-modular-monolithic-architecture)), the preliminary data model
+([DEC-003](decisions.md#dec-003-preliminary-relational-data-model)) and the database conventions
+([DEC-006](decisions.md#dec-006-database-conventions)) are approved. Details marked TBD are not defined
+yet.
 
 This document describes the approved design. The reasoning behind it is kept in
 [decisions.md](decisions.md).
@@ -43,7 +44,7 @@ maintainability over unnecessary complexity.
 | **Pytest** | Automated tests of the Python code | Concise tests and reusable test setup, which support NFR-005 | Does not test browser behavior by itself |
 | **Playwright** | Automated tests in the browser | Tests complete workflows and can emulate mobile devices | Slower than other tests, and emulation does not replace testing on real devices |
 | **Git and GitHub** | Version control | Already used by the project for history, issues and reviews | GitHub is an external service |
-| **GitHub Actions** | Continuous integration | Integrated with the GitHub repository | Not configured yet. Usage limits depend on the GitHub plan |
+| **GitHub Actions** | Continuous integration | Integrated with the GitHub repository | Runs the Pytest tests on Windows only. Usage limits depend on the GitHub plan |
 | **Docker** | Containerization | Provides consistent environments | Not configured yet. SQLite data must be stored outside the container to survive its replacement |
 
 ### Not included at this stage
@@ -56,11 +57,14 @@ PostgreSQL remains a candidate for future operational deployment, subject to eva
 
 ### To be defined
 
-- Exact dependency versions: TBD
 - Authentication mechanisms: TBD ([OQ-29](requirements.md#pending-definition-or-approval))
-- Physical database schema (see [Data model](#data-model)) and endpoint contracts: TBD
+- Endpoint contracts: TBD
 - Operational deployment infrastructure: TBD
-- Docker and continuous integration configuration: to be implemented in later tasks
+- Docker configuration: to be implemented in a later task
+
+The dependency versions are defined in
+[DEC-005](decisions.md#dec-005-development-environment-and-dependencies). Continuous integration is
+configured, and described in [test-strategy.md](test-strategy.md#continuous-integration).
 
 ## Components
 
@@ -156,8 +160,8 @@ How the operator's confirmation is sent to the API is TBD, as part of the endpoi
 ### Preliminary directory structure
 
 This structure is preliminary and should evolve as the implementation progresses. All the directories
-have been created. So far, only `app/main.py`, the health check in `app/api/` and its tests contain
-code. The other directories are empty placeholders.
+have been created. `app/services/`, `app/repositories/`, `app/schemas/` and `app/static/` are still empty
+placeholders.
 
 ```text
 servihome-fsm/
@@ -167,11 +171,12 @@ servihome-fsm/
 │   ├── repositories/   Repository layer: database access
 │   ├── models/         SQLAlchemy models
 │   ├── schemas/        Pydantic schemas
-│   ├── core/           Shared application code (contents TBD)
+│   ├── core/           Shared application code: database engine and sessions
 │   ├── static/         Frontend: HTML, CSS and JavaScript
 │   └── main.py         Application entry point
 ├── tests/              Automated tests
-├── migrations/         Alembic migrations
+├── migrations/         Alembic environment, with the migrations in versions/
+├── alembic.ini         Alembic configuration
 └── docs/               Project documentation
 ```
 
@@ -200,8 +205,7 @@ The error response format and logging are TBD.
 
 This is a preliminary **conceptual** model for the MVP, selected in
 [DEC-003](decisions.md#dec-003-preliminary-relational-data-model). It defines entities, attributes and
-relationships. The **physical** implementation, including exact column types, lengths, indexes and
-migrations, is TBD.
+relationships. The [physical implementation](#physical-implementation) is described below.
 
 ```mermaid
 erDiagram
@@ -255,8 +259,8 @@ erDiagram
         identifier order_id FK
         identifier user_id FK
         text action
-        structured previous_values
-        structured new_values
+        structured previous_values "optional"
+        structured new_values "optional"
         text reason "optional"
         datetime created_at
     }
@@ -327,9 +331,9 @@ Service orders, including the contact information and service address used for e
 | `priority` | Text | Required | Valid values TBD (OQ-11) |
 | `status` | Text | Required | Proposed statuses are in BR-010. Stored values TBD |
 | `technician_id` | Identifier | Optional | Foreign key to `users`. Empty when no technician is assigned |
-| `scheduled_date` | Date | Optional | Needed to confirm an assignment (BR-003) |
-| `scheduled_start_time` | Time | Optional | Needed to confirm an assignment (BR-003) |
-| `estimated_duration` | Duration | Optional | Needed to confirm an assignment (BR-003). Unit TBD |
+| `scheduled_date` | Date | Optional | Needed to confirm an assignment (BR-003). In America/Bogota (DEC-006) |
+| `scheduled_start_time` | Time | Optional | Needed to confirm an assignment (BR-003). In America/Bogota (DEC-006) |
+| `estimated_duration` | Duration | Optional | Needed to confirm an assignment (BR-003). Stored in minutes, and greater than zero when provided (DEC-006) |
 | `additional_notes` | Text | Optional | |
 | `completion_notes` | Text | Optional until completion | Description of the work performed. Can be empty during creation and execution, but is required before the order changes to Completed (FR-013, BR-039) |
 | `created_at` | Date and time | Required | |
@@ -345,10 +349,38 @@ Audit entries for service orders. The history is append-only through the applica
 | `order_id` | Identifier | Required | Foreign key to `service_orders` |
 | `user_id` | Identifier | Required | Foreign key to `users`. The responsible user (BR-045) |
 | `action` | Text | Required | Valid values TBD |
-| `previous_values` | Structured data | TBD | Recorded where applicable (BR-046). Format TBD |
-| `new_values` | Structured data | TBD | Recorded where applicable (BR-046). Format TBD |
+| `previous_values` | Structured data | Optional | Recorded where applicable (BR-046). Stored as JSON (DEC-006). Content TBD |
+| `new_values` | Structured data | Optional | Recorded where applicable (BR-046). Stored as JSON (DEC-006). Content TBD |
 | `reason` | Text | Optional | Needed when a rule requires a justification, such as BR-014 and BR-035 |
 | `created_at` | Date and time | Required | Date and time of the action |
+
+### Physical implementation
+
+The models are in `app/models/`, and the first migration (`36ea922a0e71`) creates the four tables. The
+approved conventions are in [DEC-006](decisions.md#dec-006-database-conventions).
+
+| Conceptual type | SQLAlchemy type | Notes |
+|---|---|---|
+| Identifier | `Integer` | Primary keys are assigned by the database |
+| Text | `String` | Without a maximum length |
+| Boolean | `Boolean` | |
+| Date and time | `UtcDateTime` | Based on `DateTime`. Converts to UTC and rejects values without a time zone |
+| Date, Time | `Date`, `Time` | Local values in America/Bogota, without conversion |
+| Duration | `Integer` | Minutes. Can be empty, but a provided value must be greater than zero |
+| Structured data | `JSON` | Can be empty |
+
+- **Engine and sessions:** `app/core/database.py` creates the engine, enables foreign keys on every
+  connection and provides the sessions.
+- **Constraints:** primary keys, four foreign keys, required attributes, the unique `order_number` and
+  a positive `estimated_duration`. Constraints have explicit names, so later migrations can change them.
+- **Timestamps:** the application sets `created_at`, and changes `updated_at` when a record is modified
+  through SQLAlchemy.
+- **Deletions:** the database rejects deleting a record that another one refers to. Nothing is deleted
+  in cascade.
+
+The database does not restrict empty text, text length, or the values of `role`, `service_category`,
+`priority`, `status` and `action`. There are no indexes besides those of the primary keys and the unique
+`order_number`. Both are approved in DEC-006.
 
 ### Data integrity considerations
 
@@ -357,7 +389,7 @@ logic, so the service layer applies them.
 
 | Consideration | Applied by |
 |---|---|
-| Primary keys, foreign keys, required attributes and the unique `order_number` | Database |
+| Primary keys, foreign keys, required attributes, the unique `order_number` and a positive `estimated_duration` | Database |
 | When an assignment is made, the user must be an active and eligible technician (BR-033). A foreign key only guarantees that the user exists | Service layer |
 | A confirmed assignment has a technician, date, start time and estimated duration (BR-003) | Service layer |
 | An order cannot change to Completed without `completion_notes` (FR-013, BR-039) | Service layer |
@@ -389,7 +421,10 @@ approval.
 | Link between a follow-up order and the original | BR-044 | Candidate enhancement, pending final MVP prioritization |
 
 SQLite does not enforce foreign keys unless they are enabled for each connection, and it has no
-specific types for dates, times or durations. The physical implementation must take this into account.
+specific types for dates, times or durations. The [physical implementation](#physical-implementation)
+takes this into account.
+
+SQLite migrations are not applied as a single operation. If one fails, part of its changes can remain.
 
 ### Outstanding questions
 
@@ -401,9 +436,11 @@ specific types for dates, times or durations. The physical implementation must t
 - **Address matching:** are `municipality` and `address_complement` also normalized, so that
   different spellings match (OQ-10)?
 - **Unassigned orders:** when an assignment is removed, is the scheduling information kept?
-- **History content:** what format do `previous_values` and `new_values` use, and are they empty when
-  an order is created?
-- **Dates and times:** which time zone applies, and which unit does `estimated_duration` use?
+- **History content:** what do `previous_values` and `new_values` contain for each action, and are they
+  empty when an order is created?
+- **Time zone data:** Python on Windows does not include the America/Bogota time zone. Converting
+  between it and UTC, for example to show local times, needs the `tzdata` package, which is not approved,
+  or another approach. Nothing needs this conversion yet.
 
 ## Integrations
 

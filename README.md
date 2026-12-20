@@ -5,7 +5,7 @@
 | **Project ID** | PRJ-001 |
 | **Repository** | `servihome-fsm` |
 | **Developed by** | Peter Lab |
-| **Status** | Sprint 1 in progress: the application starts and has a health check, with no business functionality yet |
+| **Status** | Sprint 1 in progress: the application has a health check and a database foundation, with no business functionality yet |
 
 ServiHome FSM is a field service management system. It is based on a **simulated customer
 engagement**, with the goal of building a real, functional software product for learning and
@@ -85,6 +85,23 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 Press `Ctrl+C` to stop the server. It only accepts connections from the same computer. Do not expose
 it publicly: the application has no authentication yet.
 
+### Set up the database
+
+The development database is a SQLite file, `servihome.db`, in the repository folder. Git ignores it.
+Alembic creates it and manages its schema. With the virtual environment active:
+
+| Task | Command |
+|---|---|
+| Create the database, or apply the pending migrations | `python -m alembic upgrade head` |
+| Show the current migration | `python -m alembic current` |
+| List the migrations | `python -m alembic history` |
+| Check that the models and the migrations match | `python -m alembic check` |
+
+Run `upgrade head` before `check`. The health check works without a database.
+
+`python -m alembic downgrade` can delete tables and their data. Do not run it on a database that you
+want to keep.
+
 ### Run the tests
 
 With the virtual environment active:
@@ -92,6 +109,9 @@ With the virtual environment active:
 ```bash
 python -m pytest
 ```
+
+The database tests use temporary databases inside `tests/`, which are deleted when each test ends. They
+do not use the development database.
 
 The tests show a deprecation warning about HTTPX. It is known and tracked as MQ-12 in the
 [MVP scope](docs/mvp-scope.md#needed-for-sprint-1).
