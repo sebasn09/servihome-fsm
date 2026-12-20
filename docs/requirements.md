@@ -47,6 +47,7 @@ Lead Engineer proposed it. The customer has not approved the priority of any req
 | [FR-015](#fr-015-customer-confirmation) | Customer confirmation | TBD | Internal | Pending customer approval |
 | [FR-016](#fr-016-user-authentication-and-account-management) | User authentication and account management | High (preliminary) | Internal | Pending customer approval |
 | [FR-017](#fr-017-service-order-management) | Service order management | High (preliminary) | Internal | Pending customer approval |
+| [FR-018](#fr-018-customer-registration-and-lookup) | Customer registration and lookup | TBD | Internal | Pending customer approval |
 
 ### FR-001: Service order creation
 
@@ -513,6 +514,37 @@ TBD and will be defined in Issue #3.
 - **AC-017-7** *(pending OQ-06)*: If a user without permission for an operation attempts it, the
   operation is rejected and the order does not change.
 
+### FR-018: Customer registration and lookup
+
+| | |
+|---|---|
+| **Source** | Internal engineering proposal |
+| **Traceability** | Supports FR-001. Defined by [MQ-01](mvp-scope.md#resolved-internally). No direct customer request recorded |
+| **Priority** | TBD |
+| **Approval status** | Approved by the Lead Engineer internally, pending customer approval |
+| **Related requirements** | FR-001, FR-011 |
+| **Open questions** | OQ-06, OQ-34 |
+
+**Description:** Customers can be registered, listed, searched and retrieved by ID. The name and phone
+number are mandatory, and the email is optional. Names and phone numbers are not unique, and customers
+are never merged automatically.
+
+Editing and deleting customers are not included. Which roles can use this functionality depends on the
+final permission matrix (OQ-06).
+
+**Acceptance criteria:**
+
+- **AC-018-1:** A customer can be registered with a name and a phone number. An email that is missing or
+  only contains spaces is recorded as having no email.
+- **AC-018-2:** If the name or the phone number is missing or only contains spaces, the customer is not
+  registered and the missing field is identified.
+- **AC-018-3:** The registered customers can be listed, in order of registration.
+- **AC-018-4:** Customers can be searched by part of their name or phone number. An empty search shows
+  every customer.
+- **AC-018-5:** A customer can be retrieved by ID. An ID that does not exist is reported as not found.
+- **AC-018-6:** Customers with the same name or phone number are registered separately, and existing
+  customers do not change.
+
 ## Non-functional requirements
 
 All six requirements are approved internally as preliminary MVP proposals, pending customer
@@ -667,7 +699,7 @@ Questions keep their original ID when their state changes:
 |---|---|
 | **Resolved** | OQ-23, OQ-24 |
 | **Partially resolved** | OQ-19, OQ-20, OQ-21, OQ-22, OQ-25 |
-| **Open** | OQ-01 to OQ-18, OQ-26 to OQ-33 |
+| **Open** | OQ-01 to OQ-18, OQ-26 to OQ-34 |
 
 ### Pending definition or approval
 
@@ -686,6 +718,7 @@ Questions keep their original ID when their state changes:
 | OQ-28 | Are exceptions needed so that a technician can consult orders that were reassigned to someone else? | FR-005, FR-008 | TBD |
 | OQ-29 | Which authentication and account recovery mechanisms will be used? How is the first administrative account created? | FR-016 | TBD |
 | OQ-30 | Which information can be modified, and in which statuses? What restricts cancellation? Which changes trigger a new duplicate or scheduling check, and what can the operator do after a warning? To be addressed in Issue #3. | FR-017 | TBD |
+| OQ-34 | Should the customer search ignore accents and the case of accented letters, so that "elida" or "élida" finds "Élida"? The Lead Engineer approved the current behavior for the initial MVP increment: only the case of unaccented letters is ignored. | FR-018 | TBD |
 
 ### Ambiguities
 
