@@ -203,10 +203,53 @@ FR-002, FR-004 and FR-007:
   separated by a space. For example, `Calle 45 # 20-30 Edificio La Carrera` becomes
   `Cll 45 # 20-30 Edificio La Carrera`.
 
+### Web interface
+
+The administrative interface covers the customer and service order endpoints above. It is served by the
+same application, so its requests have the same origin:
+
+| Address | Content |
+|---|---|
+| `GET /` | The page, `app/static/index.html`. It is not part of the API documentation |
+| `/static` | The files in `app/static/`. Nothing outside that directory is available |
+
+| File | Responsibility |
+|---|---|
+| `index.html` | Structure of the two views, their forms and their side panels |
+| `css/styles.css` | Approved colors, layout and adaptation to smaller screens |
+| `images/servihome-logo.png` | Approved logo |
+| `js/main.js` | Entry point and navigation between views |
+| `js/customers.js`, `js/orders.js` | Content and behavior of each view |
+| `js/list.js`, `js/form.js`, `js/panel.js` | Behavior shared by the views: lists, registration forms and side panels |
+| `js/api.js` | Requests to the API, and cancellation of old ones |
+| `js/text.js` | Spanish labels, dates and error messages |
+| `js/dom.js` | Safe creation of page elements |
+
+The design follows the [approved mockup](design/admin-portal-mockup.png), except that the municipality is
+free text. The scripts are standard JavaScript modules, without a build step.
+
+- **Validation:** the interface checks mandatory fields and that the customer ID is an integer. The API
+  still decides what is valid, and cleans the text.
+- **Registration:** a form is locked while its request is pending, and nothing is retried automatically.
+  The values stay in the form if the request fails. When the result is not clear, the message asks the
+  user to check the list first, because the record could have been saved.
+- **Simultaneous requests:** each list or detail only shows the result of its last request.
+- **Security:** data is shown only as text, never as HTML. A content security policy in the page blocks
+  external resources and scripts inside the HTML.
+- **Dates:** shown in America/Bogota.
+
+Known limitations:
+
+- It is a local prototype. Anyone who can reach it can use it, because there is no authentication.
+- Records cannot be edited or deleted, and lists are not divided into pages.
+- The order customer selector contains every customer, without a search.
+- A value that the interface does not know, such as a future status, is shown without a translation.
+- Its behavior in the browser has no automated tests yet
+  ([test strategy](test-strategy.md#web-interface-validation)).
+
 ### Preliminary directory structure
 
-This structure is preliminary and should evolve as the implementation progresses. All the directories
-have been created. `app/static/` is still an empty placeholder.
+This structure is preliminary and should evolve as the implementation progresses.
 
 ```text
 servihome-fsm/
@@ -217,12 +260,12 @@ servihome-fsm/
 │   ├── models/         SQLAlchemy models
 │   ├── schemas/        Pydantic schemas
 │   ├── core/           Shared application code: database engine and sessions
-│   ├── static/         Frontend: HTML, CSS and JavaScript
+│   ├── static/         Frontend: index.html, css/, js/ and images/
 │   └── main.py         Application entry point
 ├── tests/              Automated tests
 ├── migrations/         Alembic environment, with the migrations in versions/
 ├── alembic.ini         Alembic configuration
-└── docs/               Project documentation
+└── docs/               Project documentation, with the approved mockup in design/
 ```
 
 ## Data consistency and error handling

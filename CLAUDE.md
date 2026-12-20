@@ -11,8 +11,8 @@ Project context and development guidelines for Claude.
   functional, for learning and portfolio purposes.
 - **Current phase:** Sprint 1. The development environment (Issue #22), the FastAPI application with a
   health check (Issue #24), the database foundation (Issue #28), customer registration and lookup
-  (Issue #30), and basic service order creation and lookup (Issue #32) are authorized. See
-  [Implementation authorization](#implementation-authorization).
+  (Issue #30), basic service order creation and lookup (Issue #32), and the initial administrative web
+  interface (Issue #34) are authorized. See [Implementation authorization](#implementation-authorization).
 
 ## Team
 
@@ -50,7 +50,8 @@ Read the relevant document before working on a task:
   Engineer. Implement only what the assigned issue covers.
 - The authorized endpoints are the health check (Issue #24), customer registration, listing, search and
   retrieval (Issue #30), and service order creation, listing and retrieval (Issue #32). The four models in
-  DEC-003 and their first migration are authorized (Issue #28). Other business logic and endpoints,
+  DEC-003 and their first migration are authorized (Issue #28). The web interface at `/` and its files in
+  `/static` are authorized for those endpoints only (Issue #34). Other business logic and endpoints,
   including editing or deleting records, duplicate detection, assignment and status changes, and any
   change to the models or migrations need an issue that authorizes each one.
 - Do not implement functionality that depends on an open decision in `docs/mvp-scope.md`.
@@ -122,6 +123,21 @@ The approved rules are in `docs/decisions.md` (DEC-008).
 - The creation request rejects unknown fields. Do not add fields that the backend controls to it.
 - Keep the original address exactly as entered. Only its first word is normalized as a street type. Do not
   add street types or positions without approval (OQ-10).
+
+### Web interface
+
+The structure and behavior are in `docs/architecture.md` (Web interface).
+
+- Use only HTML, CSS and JavaScript modules in `app/static/`. Do not add frameworks, build tools or
+  external resources. Everything in that directory is public: never put other files there.
+- Create elements with `app/static/js/dom.js` and show data as text. Never use `innerHTML`, scripts or
+  styles inside the HTML.
+- Send requests only from `js/api.js`. Never retry a registration automatically.
+- Write visible text in Spanish, in `index.html` or the modules. Keep the code and comments in English, and
+  the internal API values unchanged.
+- Do not show controls for functionality that does not exist.
+- Do not replace the approved logo or mockup.
+- Check the changes in a browser with a temporary database, and list what was not checked.
 
 ### API tests
 
