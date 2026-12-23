@@ -2,8 +2,8 @@
 
 **Status:** Preliminary strategy for the initial MVP. The [implemented tests](#implemented-tests) cover
 the health check, the database foundation, customer registration and lookup (FR-018),
-[part of the service order requirements](#service-order-coverage), and the files of the web interface. No
-other requirement is covered yet.
+[part of the service order requirements](#service-order-coverage), and the
+[web interface](#web-interface-validation). No other requirement is covered yet.
 
 ## Objectives
 
@@ -73,7 +73,8 @@ Execution status ([local and GitHub-hosted results](#continuous-integration) are
 | Issue #28: database foundation | Passed | Passed for the pull request and for `main`. Confirmed by the Lead Engineer |
 | Issue #30: customers and adapted health check tests | Passed | Passed for the pull request (run 50562322835) and for `main` (run 50562622352), with 61 tests |
 | Issue #32: service order creation and lookup | Passed | Passed for the pull request (run 50566343602) and for `main` (run 50566591686), with 185 tests |
-| Issue #34: web interface files | Passed | Pending until the change is pushed in a pull request |
+| Issue #34: web interface files | Passed | Passed for the pull request (run 50570988841) and for `main` (run 50571228975), with 212 tests |
+| Issue #36: end-to-end tests | Passed, with 36 tests | Not included in the workflow |
 
 ### Service order coverage
 
@@ -90,32 +91,67 @@ Passing these tests does not mean that the customer has approved the criteria. T
 | AC-003-5 | Covered | TC-003-09 |
 | AC-004-1, AC-004-2 | Covered | TC-001-01, TC-004-01 to TC-004-04 |
 | AC-004-3 | Covered with the internal format in DEC-008 | TC-004-01 |
-| AC-007-1, AC-007-2 | Partial. The API and the web interface list every order, but there is no assignment or status change | TC-001-06 and [manual validation](#web-interface-validation) |
+| AC-007-1, AC-007-2 | Partial. The API and the web interface list every order, but there is no assignment or status change | TC-001-06 and [end-to-end tests](#web-interface-validation) |
 | AC-007-3 | Not covered. There is no authentication yet | None |
 
 ### Web interface validation
 
-Pytest does not run JavaScript, and Playwright is deferred. Until then, the behavior of the interface is
-checked in a browser, with a temporary database. On 2026-12-19, Claude checked these scenarios in the
-Chromium browser of the Claude desktop app. The failed and slow responses were simulated in the page,
-except for the stopped server:
+The [end-to-end tests](../README.md#run-the-end-to-end-tests) in `e2e/` use the interface in Chromium with
+Playwright ([DEC-009](decisions.md#dec-009-end-to-end-testing-approach)). They are 36 tests, separate from
+those in `tests/`:
 
-| Area | Scenarios checked |
+**With the real server and database** (`test_customers.py` and `test_orders.py`):
+
+| Test case | Scenario |
 |---|---|
-| **Customers** | Registration with and without email, list, search, search without results, and details |
-| **Orders** | Creation with each priority, order number and backend information, list, details, and customer selector |
-| **Errors** | 404, 422, 500, unreadable response and stopped server. The values stay in the form, and there is one request for each attempt |
-| **Simultaneous requests** | A repeated submission sends one request, and a slow search does not replace a newer one |
-| **Security** | HTML entered as text is shown as text, and every request goes to the same origin |
-| **Keyboard** | Form completion and submission, visible focus, closing with Escape, and return of the focus |
-| **Screen sizes** | 1586, 1024 and 375 pixels wide, without horizontal scrolling at 375 |
+| TC-E2E-01 | Navigation between the views, and empty lists |
+| TC-E2E-02 | Registration of a customer, saved data and details after reloading |
+| TC-E2E-03, TC-E2E-08 | Mandatory fields of customers and orders. Nothing is sent |
+| TC-E2E-04 | Search by name and by phone, and without results |
+| TC-E2E-06 | HTML entered as data is shown as text |
+| TC-E2E-07 | Creation of an order with its eight fields, saved data and details after reloading |
+| TC-E2E-09 | Spanish labels of every category and priority |
+| TC-E2E-10 | The selected customer no longer exists (404). The test deletes it from its own database, because the API cannot |
+| TC-E2E-12 | The server is stopped. The errors are explained and the values are kept |
+| TC-E2E-14 | Registration with the keyboard, closing with Escape and return of the focus |
+| TC-E2E-15 | Creation of an order at 375 pixels wide, without horizontal scrolling |
+
+**With simulated or delayed responses** (`test_simulated_responses.py`, marked as `simulated`). They check
+the reaction of the interface, not that the server responds in that way:
+
+| Test case | Scenario | What is simulated |
+|---|---|---|
+| TC-E2E-05 | An old search does not replace a newer one | The old response, which is also delayed |
+| TC-E2E-11 | Responses 422 and 500: message, values kept and a single request | The response to the registration |
+| TC-E2E-13 | A repeated submission creates one record | Only the delay. The real server saves the record |
+
+**Test environment** (`test_environment.py`, without a browser). A disposable file takes the place of the
+development database:
+
+| Test case | Scenario |
+|---|---|
+| TC-E2E-16, TC-E2E-18 to TC-E2E-20 | Only databases in the temporary folder of the tests can be opened. Any other is refused, as an absolute or relative path, or as a `file:` address |
+| TC-E2E-17 | The server starts with an empty database, and frees its port when it stops |
+| TC-E2E-21, TC-E2E-22 | A server that fails, or does not start in time, leaves no thread or open port |
+
+Every test with a browser also fails if the page has a script error or sends a request to another address.
+The tests wait for conditions, not for fixed times, and find the elements by their accessible role, label or
+text, which are the ones that assistive technologies use.
+
+Limitations:
+
+- They use an emulated mobile size, not a real device.
+- They only run on the developer's computer. GitHub Actions does not run them.
+- The protection of the development database does not detect `ATTACH DATABASE`, which nothing uses.
+
+The Lead Engineer also validated manually, for Issue #34, customer registration and search, order creation
+and details, mandatory fields, persistence after reloading, and the responsive layout with Chrome DevTools.
 
 These scenarios still need manual verification:
 
 - Other browsers, such as Firefox and Safari, and real mobile devices.
 - A screen reader, high contrast and 200% zoom.
 - Long lists and very long texts.
-- The complete flow with the development database, by the Lead Engineer.
 
 ### API testing approach
 
@@ -231,7 +267,7 @@ for that change has finished successfully in GitHub.
 
 Limitations:
 
-- The workflow runs all the Pytest tests. End-to-end tests with Playwright are not configured yet.
+- The workflow runs all the tests in `tests/`. It does not run the end-to-end tests in `e2e/`.
 - The workflow reports failures, but does not block a merge by itself. Requiring it needs a change in
   the repository settings, which is TBD.
 

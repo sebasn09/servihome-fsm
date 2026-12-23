@@ -24,6 +24,10 @@ __pycache__/
 *.tmp
 *.bak
 
+# End-to-end test results and temporary files
+e2e/test-results/
+e2e/.tmp-*/
+
 # Operating systems
 .DS_Store
 Thumbs.db
