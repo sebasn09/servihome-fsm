@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.main import app
 from app.models import Customer, User, UserCredential, UserSession
-from app.services import auth, login_limits
+from app.services import auth, login_limits, permissions
 from app.services.login_limits import MAX_ATTEMPTS, WINDOW, LoginLimits, TooManyAttemptsError
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("fast_hashing")]
@@ -430,6 +430,172 @@ async def test_change_during_sign_in(
 
     assert (response.status_code, response.json()) == (401, {"detail": "Invalid credentials"})
     assert count_sessions(engine) == 0
+
+
+@pytest.fixture
+def operator_password(engine: Engine) -> str:
+    """Password of a new administrative operator, called `operator.ficticio`."""
+    password = secrets.token_urlsafe(20)
+    with Session(engine) as session:
+        auth.create_operator(
+            session, name="Olga Ficticia", username="operator.ficticio", password=password
+        )
+    return password
+
+
+async def test_operator_signs_in(anonymous_client: AsyncClient, operator_password: str) -> None:
+    """TC-016-38: an operator has a normal session, and can work with customers and orders."""
+    response = await sign_in(anonymous_client, operator_password, "operator.ficticio")
+
+    assert response.status_code == 200
+    # The role is not part of the response.
+    assert response.json() == {
+        "user": {"username": "operator.ficticio", "name": "Olga Ficticia"},
+        "expires_in": 1800,
+    }
+    customer = await anonymous_client.post(
+        "/customers", json={"name": "Ana Ficticia", "phone": "000-0001"}
+    )
+    order = await anonymous_client.post(
+        "/orders",
+        json={
+            "customer_id": customer.json()["id"],
+            "municipality": "Municipio Ficticio",
+            "original_address": "Calle 1",
+            "service_category": "other",
+            "description": "Descripción inventada",
+            "priority": "low",
+        },
+    )
+    assert (customer.status_code, order.status_code) == (201, 201)
+    assert (await anonymous_client.get("/customers")).json() == [customer.json()]
+    assert (await anonymous_client.get("/orders")).json() == [order.json()]
+    assert await get_status(anonymous_client, "/customers/1") == 200
+    assert await get_status(anonymous_client, "/orders/1") == 200
+
+    assert (await anonymous_client.post("/auth/logout")).status_code == 204
+    assert await get_status(anonymous_client) == 401
+
+
+@pytest.mark.parametrize("role", ["field_technician", "unknown", "", "Administrator"])
+async def test_unsupported_roles_look_like_a_wrong_password(
+    anonymous_client: AsyncClient,
+    password: str,
+    engine: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+    role: str,
+) -> None:
+    """TC-016-39: other roles cannot sign in, with the same response and the same password check."""
+    checks = []
+    verify = auth.verify_password
+    monkeypatch.setattr(
+        auth, "verify_password", lambda *values: checks.append(values) or verify(*values)
+    )
+    change_user(engine, role=role)
+
+    right = await sign_in(anonymous_client, password)
+    wrong = await sign_in(anonymous_client, "x" * 20)
+
+    assert (right.status_code, right.text) == (wrong.status_code, wrong.text)
+    assert (right.status_code, right.json()) == (401, {"detail": "Invalid credentials"})
+    assert "set-cookie" not in right.headers
+    assert len(checks) == 2
+    assert count_sessions(engine) == 0
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("administrator", "administrative_operator"),
+        ("administrative_operator", "administrator"),
+        ("administrative_operator", "field_technician"),
+        ("field_technician", "administrator"),
+    ],
+)
+async def test_any_role_change_during_sign_in_prevents_the_session(
+    anonymous_client: AsyncClient,
+    password: str,
+    engine: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+    before: str,
+    after: str,
+) -> None:
+    """TC-016-40: the session needs the role that was read first, even if both can sign in."""
+    change_user(engine, role=before)
+    verify = auth.verify_password
+
+    def change_after_checking(*values: str) -> bool:
+        result = verify(*values)
+        change_user(engine, role=after)
+        return result
+
+    with monkeypatch.context() as patch:
+        patch.setattr(auth, "verify_password", change_after_checking)
+        response = await sign_in(anonymous_client, password)
+
+    assert (response.status_code, response.json()) == (401, {"detail": "Invalid credentials"})
+    assert count_sessions(engine) == 0
+    # A new attempt uses the new role.
+    expected = 401 if after == "field_technician" else 200
+    assert (await sign_in(anonymous_client, password)).status_code == expected
+
+
+async def test_role_changes_at_the_last_moment(
+    anonymous_client: AsyncClient, password: str, engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TC-016-41: the role is checked again in the same statement that saves the session."""
+    add_session = auth.auth.add_session
+
+    def change_before_saving(session: Session, **values: object) -> bool:
+        session.execute(update(User).values(role="administrative_operator"))
+        return add_session(session, **values)
+
+    monkeypatch.setattr(auth.auth, "add_session", change_before_saving)
+
+    assert (await sign_in(anonymous_client, password)).status_code == 401
+    assert count_sessions(engine) == 0
+
+
+@pytest.mark.parametrize(
+    "change", [{"is_active": False}, {"role": "field_technician"}, {"role": ""}]
+)
+async def test_operator_loses_access_on_the_next_request(
+    anonymous_client: AsyncClient,
+    operator_password: str,
+    engine: Engine,
+    change: dict[str, object],
+) -> None:
+    """TC-016-42: every endpoint with data returns 401 after the change.
+
+    The change is made directly in the database, so the session is rejected but not deleted. The
+    last lines record that limitation: it works again if the change is undone.
+    """
+    await sign_in(anonymous_client, operator_password, "operator.ficticio")
+    assert await get_status(anonymous_client) == 200
+
+    change_user(engine, **change)
+
+    for address in ("/customers", "/customers/1", "/orders", "/orders/1", "/auth/session"):
+        assert await get_status(anonymous_client, address) == 401
+    assert count_sessions(engine) == 1
+
+    change_user(engine, is_active=True, role="administrative_operator")
+    assert await get_status(anonymous_client) == 200
+
+
+async def test_open_session_uses_the_current_role(
+    anonymous_client: AsyncClient, password: str, engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TC-016-43: a change between the two roles applies to the next request of an open session."""
+    monkeypatch.setitem(permissions.PERMISSIONS, "administrative_operator", frozenset())
+    await sign_in(anonymous_client, password)
+    assert await get_status(anonymous_client) == 200
+
+    change_user(engine, role="administrative_operator")
+
+    assert await get_status(anonymous_client) == 403
+    # The rejection does not end the session.
+    assert await get_status(anonymous_client, "/auth/session") == 200
 
 
 async def test_ended_sessions_are_deleted(

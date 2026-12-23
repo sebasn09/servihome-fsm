@@ -1,5 +1,6 @@
 """Queries for credentials and sessions."""
 
+from collections.abc import Collection
 from datetime import datetime
 
 from sqlalchemy import Row, delete, insert, literal, select, update
@@ -34,7 +35,7 @@ def add_session(
     now: datetime,
     expires_at: datetime,
 ) -> bool:
-    """Save a session if the user can still sign in with that password hash.
+    """Save a session if the user is still active, with that same role and password hash.
 
     It is a single statement, so the account cannot change between the check and the insertion.
     """
@@ -60,9 +61,14 @@ def add_session(
 
 
 def find_session(
-    session: Session, *, token_hash: str, role: str, now: datetime, inactive_since: datetime
+    session: Session,
+    *,
+    token_hash: str,
+    roles: Collection[str],
+    now: datetime,
+    inactive_since: datetime,
 ) -> Row | None:
-    """Find a session that has not ended, of an active user with that role."""
+    """Find a session that has not ended, of an active user with one of those roles."""
     return session.execute(
         select(
             UserSession.id,
@@ -70,6 +76,7 @@ def find_session(
             UserSession.expires_at,
             UserCredential.username,
             User.name,
+            User.role,
         )
         .join(User, User.id == UserSession.user_id)
         .join(UserCredential, UserCredential.user_id == User.id)
@@ -77,7 +84,7 @@ def find_session(
             UserSession.token_hash == token_hash,
             UserSession.expires_at > now,
             UserSession.last_activity_at > inactive_since,
-            User.role == role,
+            User.role.in_(roles),
             User.is_active,
         )
     ).one_or_none()

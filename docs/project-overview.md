@@ -163,7 +163,8 @@ technicians.
 | Field technicians (8) | Receive assigned orders and communicate service updates |
 | ServiHome Solutions' customers | Request services and ask for status updates |
 
-System user roles and permissions: TBD
+System user roles: Administrator, Administrative operator and Field technician. Their permissions are
+preliminary, pending customer approval ([matrix](business-rules.md#permission-matrix)).
 
 ## Project team
 

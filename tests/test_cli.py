@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app import cli
 from app.core.security import verify_password
 from app.models import User, UserCredential, UserSession
+from app.services import auth
 
 Run = Callable[..., int]
 pytestmark = pytest.mark.usefixtures("fast_hashing")
@@ -305,3 +306,102 @@ def test_canceled_command_changes_nothing(
 
     assert cli.main(["create-admin"], lambda: Session(engine)) == 1
     assert "Canceled" in capsys.readouterr().err
+
+
+def test_operator_is_created(run: Run, engine: Engine, capsys: pytest.CaptureFixture[str]) -> None:
+    """TC-016-44: the command creates an active operator, who is never an administrator."""
+    password = new_password()
+
+    assert run("create-operator", "Olga Ficticia", "Olga.Ficticia", hidden=(password,) * 2) == 0
+
+    with Session(engine) as session:
+        credential = session.scalars(select(UserCredential)).one()
+        user = credential.user
+        assert (user.name, user.role, user.is_active) == (
+            "Olga Ficticia",
+            "administrative_operator",
+            True,
+        )
+        assert credential.username == "olga.ficticia"
+        assert verify_password(password, credential.password_hash)
+    output = capsys.readouterr()
+    assert "The administrative operator was created." in output.out
+    assert password not in output.out + output.err
+
+
+@pytest.mark.parametrize(
+    ("username", "password", "message"),
+    [
+        pytest.param("ANA.ficticia", "frase inventada larga", "already in use", id="repeated"),
+        pytest.param("ol", "frase inventada larga", "between 3 and 50", id="username"),
+        pytest.param("olga.ficticia", "frase corta", "between 15 and 128", id="password"),
+    ],
+)
+def test_invalid_operator_is_rejected(
+    run: Run,
+    engine: Engine,
+    capsys: pytest.CaptureFixture[str],
+    username: str,
+    password: str,
+    message: str,
+) -> None:
+    """TC-016-45: operators have the same rules as administrators, and share the usernames."""
+    run("create-admin", "Ana Ficticia", "ana.ficticia", hidden=(new_password(),) * 2)
+
+    assert run("create-operator", "Olga Ficticia", username, hidden=(password,) * 2) == 1
+
+    assert message in capsys.readouterr().err
+    with Session(engine) as session:
+        assert session.scalars(select(User.role)).all() == ["administrator"]
+
+
+@pytest.mark.parametrize("is_active", [True, False])
+def test_operator_password_reset(
+    run: Run, engine: Engine, capsys: pytest.CaptureFixture[str], is_active: bool
+) -> None:
+    """TC-016-46: a reset ends the sessions, but does not change the state or role of the account."""
+    old, new = new_password(), new_password()
+    run("create-operator", "Olga Ficticia", "olga.ficticia", hidden=(old, old))
+    user_id = saved_credential(engine, "olga.ficticia")[0]
+    add_sessions(engine, user_id, "olga-1")
+    with Session(engine) as session, session.begin():
+        session.get_one(User, user_id).is_active = is_active
+
+    assert run("reset-password", "olga.ficticia", hidden=(new, new)) == 0
+
+    assert verify_password(new, saved_credential(engine, "olga.ficticia")[1])
+    assert "This does not deactivate the account." in capsys.readouterr().out
+    with Session(engine) as session:
+        assert session.scalars(select(UserSession)).all() == []
+        user = session.get_one(User, user_id)
+        assert (user.is_active, user.role) == (is_active, "administrative_operator")
+
+
+def test_role_change_during_a_reset_changes_nothing(
+    run: Run, engine: Engine, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """TC-016-47: the role is checked again when the new password is saved."""
+    old, new = new_password(), new_password()
+    run("create-operator", "Olga Ficticia", "olga.ficticia", hidden=(old, old))
+    before = saved_credential(engine, "olga.ficticia")
+    hash_password = auth.hash_password
+
+    def change_while_hashing(password: str) -> str:
+        with Session(engine) as session, session.begin():
+            session.get_one(User, before[0]).role = "field_technician"
+        return hash_password(password)
+
+    monkeypatch.setattr(auth, "hash_password", change_while_hashing)
+
+    assert run("reset-password", "olga.ficticia", hidden=(new, new)) == 1
+
+    assert "no administrative operator" in capsys.readouterr().err
+    assert saved_credential(engine, "olga.ficticia") == before
+
+
+def test_technician_accounts_cannot_be_created(capsys: pytest.CaptureFixture[str]) -> None:
+    """TC-016-48: there is no command, and no argument, to create an account with another role."""
+    for arguments in (["create-technician"], ["create-operator", "--role", "administrator"]):
+        with pytest.raises(SystemExit) as error:
+            cli.main(arguments)
+        assert error.value.code == 2

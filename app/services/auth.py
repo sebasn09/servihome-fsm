@@ -1,4 +1,4 @@
-"""Administrator accounts and their sessions."""
+"""Accounts of the administrative users, and their sessions."""
 
 import math
 import re
@@ -21,8 +21,8 @@ from app.models import User, UserCredential
 from app.models.base import utc_now
 from app.repositories import auth
 from app.services.passwords import MAX_LENGTH, check_new_password
+from app.services.permissions import SIGN_IN_ROLES, Role
 
-ADMINISTRATOR = "administrator"
 # The database has the same limits.
 USERNAME = re.compile(r"[a-z0-9._-]{3,50}")
 
@@ -46,6 +46,8 @@ class InvalidCredentialsError(Exception):
 class SignedInUser:
     username: str
     name: str
+    # Role at the time of the check. It is not part of the responses.
+    role: str
 
 
 @dataclass(frozen=True)
@@ -77,6 +79,18 @@ def limited_username(value: str) -> str:
 
 def create_administrator(session: Session, *, name: str, username: str, password: str) -> None:
     """Create an active administrator who can sign in."""
+    _create_account(session, Role.ADMINISTRATOR, name=name, username=username, password=password)
+
+
+def create_operator(session: Session, *, name: str, username: str, password: str) -> None:
+    """Create an active administrative operator who can sign in."""
+    role = Role.ADMINISTRATIVE_OPERATOR
+    _create_account(session, role, name=name, username=username, password=password)
+
+
+def _create_account(
+    session: Session, role: Role, *, name: str, username: str, password: str
+) -> None:
     username = normalize_username(username)
     name = name.strip()
     if not name:
@@ -87,7 +101,7 @@ def create_administrator(session: Session, *, name: str, username: str, password
 
     try:
         with session.begin():
-            user = User(name=name, role=ADMINISTRATOR, is_active=True)
+            user = User(name=name, role=role, is_active=True)
             credential = UserCredential(user=user, username=username, password_hash=password_hash)
             auth.add_credential(session, credential)
     except IntegrityError:
@@ -96,23 +110,28 @@ def create_administrator(session: Session, *, name: str, username: str, password
 
 
 def reset_password(session: Session, *, username: str, password: str) -> None:
-    """Change the password of an administrator, and end all their sessions at the same time."""
+    """Change the password of an administrative user, and end all their sessions at the same time.
+
+    It does not activate or deactivate the account: whoever knows the new password can sign in.
+    """
     username = normalize_username(username)
     with session.begin():
-        name = _get_administrator(session, username).user.name
+        name = _get_administrative_user(session, username).user.name
     check_new_password(password, username=username, name=name)
     password_hash = hash_password(password)
 
     with session.begin():
-        credential = _get_administrator(session, username)
+        credential = _get_administrative_user(session, username)
         credential.password_hash = password_hash
         auth.delete_user_sessions(session, credential.user_id)
 
 
-def _get_administrator(session: Session, username: str) -> UserCredential:
+def _get_administrative_user(session: Session, username: str) -> UserCredential:
     credential = auth.get_credential(session, username)
-    if credential is None or credential.user.role != ADMINISTRATOR:
-        raise AccountError("There is no administrator with that username.")
+    if credential is None or credential.user.role not in SIGN_IN_ROLES:
+        raise AccountError(
+            "There is no administrator with that username, and no administrative operator."
+        )
     return credential
 
 
@@ -128,11 +147,13 @@ def sign_in(
     with session.begin():
         credential = auth.get_credential(session, limited_username(username))
         if credential is not None:
-            user = SignedInUser(username=credential.username, name=credential.user.name)
+            user = SignedInUser(
+                username=credential.username, name=credential.user.name, role=credential.user.role
+            )
             user_id, password_hash = credential.user_id, credential.password_hash
     with _password_checks:
         matches = verify_password(password, password_hash)
-    if user is None or not matches:
+    if user is None or not matches or user.role not in SIGN_IN_ROLES:
         raise InvalidCredentialsError
 
     now = utc_now()
@@ -141,12 +162,13 @@ def sign_in(
         auth.delete_ended_sessions(session, now=now, inactive_since=now - MAX_INACTIVITY)
         if previous_token is not None:
             auth.delete_session(session, hash_token(previous_token))
-        # The role, the state or the password could have changed since they were read.
+        # The role, the state or the password could have changed since they were read. Any change of
+        # role rejects the sign-in, even between two roles that can sign in.
         saved = auth.add_session(
             session,
             user_id=user_id,
             password_hash=password_hash,
-            role=ADMINISTRATOR,
+            role=user.role,
             token_hash=hash_token(token),
             now=now,
             expires_at=now + SESSION_LIFETIME,
@@ -166,7 +188,7 @@ def get_active_session(
         found = auth.find_session(
             session,
             token_hash=hash_token(token),
-            role=ADMINISTRATOR,
+            roles=SIGN_IN_ROLES,
             now=now,
             inactive_since=now - MAX_INACTIVITY,
         )
@@ -176,7 +198,7 @@ def get_active_session(
         if is_activity and now - last_activity_at >= ACTIVITY_INTERVAL:
             auth.update_activity(session, found.id, now)
             last_activity_at = now
-    user = SignedInUser(username=found.username, name=found.name)
+    user = SignedInUser(username=found.username, name=found.name, role=found.role)
     return ActiveSession(user, _seconds_left(now, last_activity_at, found.expires_at))
 
 

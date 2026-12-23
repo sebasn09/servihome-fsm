@@ -5,7 +5,7 @@
 | **Project ID** | PRJ-001 |
 | **Repository** | `servihome-fsm` |
 | **Developed by** | Peter Lab |
-| **Status** | Sprint 2 in progress: customers and basic service orders can be registered and consulted in a local web interface, after signing in as an administrator. It is a prototype, not ready for production |
+| **Status** | Sprint 2 in progress: customers and basic service orders can be registered and consulted in a local web interface, after signing in as an administrator or administrative operator. It is a prototype, not ready for production |
 
 ServiHome FSM is a field service management system. It is based on a **simulated customer
 engagement**, with the goal of building a real, functional software product for learning and
@@ -79,10 +79,10 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers
 
 | Address | Content |
 |---|---|
-| <http://127.0.0.1:8000/> | [Web interface](#use-the-web-interface), in Spanish. Needs the [database](#set-up-the-database) and an [administrator](#manage-administrator-accounts) |
+| <http://127.0.0.1:8000/> | [Web interface](#use-the-web-interface), in Spanish. Needs the [database](#set-up-the-database) and an [account](#manage-administrative-accounts) |
 | <http://127.0.0.1:8000/health> | Health check. Returns `{"status":"ok"}` |
-| <http://127.0.0.1:8000/customers> | Registered customers. Needs a session |
-| <http://127.0.0.1:8000/orders> | Service orders. Needs a session |
+| <http://127.0.0.1:8000/customers> | Registered customers. Needs a session with permission |
+| <http://127.0.0.1:8000/orders> | Service orders. Needs a session with permission |
 | <http://127.0.0.1:8000/docs> | Automatic API documentation. The page loads its styles and scripts from the internet |
 
 Press `Ctrl+C` to stop the server. It only accepts connections from the same computer. Do not expose it on a
@@ -171,17 +171,21 @@ cp servihome-backup.db servihome.db
 Git ignores the files that end in `.db`. A backup has the same information as the database, including password
 hashes: do not share it, and delete it when it is not needed.
 
-### Manage administrator accounts
+### Manage administrative accounts
 
-The interface needs an administrator, and there are no default accounts. After [updating the
-database](#update-an-existing-database), create the first one. Use PowerShell in the repository folder. Git
-Bash may not provide the terminal that hides the password, and then the command stops without changing
-anything.
+The interface needs an administrator or an administrative operator, and there are no default accounts. After
+[updating the database](#update-an-existing-database), create the first administrator. Use PowerShell in the
+repository folder. Git Bash may not provide the terminal that hides the password, and then the command stops
+without changing anything.
 
 | Task | Command in PowerShell |
 |---|---|
 | Create an administrator | `.venv\Scripts\python.exe -m app.cli create-admin` |
-| Change a forgotten password | `.venv\Scripts\python.exe -m app.cli reset-password` |
+| Create an administrative operator | `.venv\Scripts\python.exe -m app.cli create-operator` |
+| Change the password of either of them | `.venv\Scripts\python.exe -m app.cli reset-password` |
+
+`create-operator` does not need a new migration if the database already has the one of authentication. Both
+roles can register and consult customers and service orders. Field technicians cannot sign in yet.
 
 The commands ask for the information. The password is never shown, and has to be entered twice:
 
@@ -190,13 +194,17 @@ The commands ask for the information. The password is never shown, and has to be
 - **Password:** 15 to 128 characters. A phrase of several words is a good option, and a password manager can
   be used. Common passwords, repetitions and sequences are rejected.
 
-Changing a password ends all the open sessions of that user. Do not write passwords in commands, files or
-issues.
+Do not write passwords in commands, files or issues.
+
+`reset-password` changes the password and ends all the open sessions of that user. **It does not deactivate the
+account**: whoever knows the new password can sign in. The application cannot deactivate accounts or change
+their role yet. Do not change them directly in the database: the open sessions would not be deleted, and could
+work again later. See the [security limitations](docs/architecture.md#security-limitations).
 
 ### Use the web interface
 
 1. [Create the database](#set-up-the-database), or [update it](#update-an-existing-database).
-2. [Create an administrator](#manage-administrator-accounts).
+2. [Create an administrator or an operator](#manage-administrative-accounts).
 3. [Run the application](#run-the-application), open <http://127.0.0.1:8000/> and sign in.
 4. In **Clientes**, register a customer with **Nuevo cliente**. Use only fictional data.
 5. In **Órdenes de servicio**, create an order for that customer with **Nueva orden**.
@@ -210,9 +218,10 @@ them. Records cannot be edited or deleted yet. The other limitations are in
 
 ### Use the customer API
 
-Create the database and an administrator first. The easiest way to try these endpoints is the documentation
-page at <http://127.0.0.1:8000/docs>. Start with `POST /auth/login`: the browser keeps the session for the
-other endpoints. Use only fictional data.
+Create the database and an [account](#manage-administrative-accounts) first. The easiest way to try these
+endpoints is the documentation page at <http://127.0.0.1:8000/docs>. Start with `POST /auth/login`: the
+browser keeps the session for the other endpoints. Without a session they return 401, and without permission,
+403. Use only fictional data.
 
 | Endpoint | Purpose |
 |---|---|

@@ -154,8 +154,15 @@ Automatic travel time calculation and route optimization remain outside the prel
 This matrix is **preliminary** and pending customer approval (OQ-06). "Own" means only the orders
 assigned to that technician. "TBD" means that no rule or requirement defines the permission.
 
+Only a part of it is implemented: creating and consulting orders, and registering and consulting customers, for
+the two administrative roles ([DEC-012](decisions.md#dec-012-role-based-authorization)). Field technicians
+cannot sign in yet. The other rows are not implemented.
+
 | Action | Administrator | Administrative operator | Field technician | Basis |
 |---|---|---|---|---|
+| **Customers** | | | | |
+| Register customers | Yes | Yes | No | FR-018, DEC-012 |
+| List, search and consult customers | Yes | Yes | No | FR-018, DEC-012 |
 | **Orders** | | | | |
 | Create orders | Yes | Yes | No | FR-001 |
 | Decide after a duplicate warning | Yes | Yes | No | BR-008 |
@@ -274,16 +281,17 @@ work listed below is in addition to that approval.
 | **Resolved before this document** | OQ-23, OQ-24 |
 | **Newly partially resolved** | OQ-01, OQ-04, OQ-05, OQ-06, OQ-07, OQ-10, OQ-12, OQ-13, OQ-14, OQ-15, OQ-18, OQ-27, OQ-30, OQ-31, OQ-32 |
 | **Still partially resolved** | OQ-19, OQ-20, OQ-21, OQ-22, OQ-25 |
-| **Open** | OQ-02, OQ-03, OQ-08, OQ-09, OQ-11, OQ-16, OQ-17, OQ-26, OQ-28, OQ-29, OQ-33 |
+| **Partially resolved later, in [decisions.md](decisions.md)** | OQ-03 and OQ-11 (DEC-008), OQ-29 (DEC-011, DEC-012) |
+| **Open** | OQ-02, OQ-08, OQ-09, OQ-16, OQ-17, OQ-26, OQ-28, OQ-33 |
 
 | ID | Rules | Current answer | Remaining work |
 |---|---|---|---|
 | OQ-01 | BR-001, BR-002 | The mandatory fields, including municipality, and the optional fields are listed. | Validation criteria. |
 | OQ-02 | BR-005 to BR-009 | The detection rules are more detailed and keep the three conditions. | The customer's approval is the question itself. |
-| OQ-03 | BR-004 | Uniqueness is confirmed. | Identifier format. |
+| OQ-03 | BR-004 | Uniqueness is confirmed, and the format is approved internally (DEC-008). | None |
 | OQ-04 | BR-010 to BR-018 | The normal transitions and rescheduling are defined. | Exceptional transitions (BQ-03). Services already underway (BQ-04). |
 | OQ-05 | BR-021, BR-022 | Conflicts prevent the assignment. They are resolved by rescheduling or reassigning, with no override. | None |
-| OQ-06 | BR-024 to BR-029, BR-038 | A preliminary matrix exists, operators have fewer account permissions, the last active Administrator is protected, and permanent deletion is not permitted. | TBD entries in the matrix. BQ-06, BQ-09, BQ-10. |
+| OQ-06 | BR-024 to BR-029, BR-038 | A preliminary matrix exists, operators have fewer account permissions, the last active Administrator is protected, and permanent deletion is not permitted. The permissions of the six implemented operations are approved internally (DEC-012). | TBD entries in the matrix. BQ-06, BQ-09, BQ-10. |
 | OQ-07 | BR-040 | Photographic evidence is required. | Exceptions, file formats and storage limits. |
 | OQ-08 | BR-042, BR-043 | Internal rules exist for absence and rejection. | Approval of the on-screen signature. Legal requirements. |
 | OQ-10 | BR-005, BR-006, BR-007 | Address matching uses municipality, primary address and complement. Distinct, explicitly identified units are different addresses. | Complete normalization rules and address types. BQ-02. |
@@ -316,7 +324,6 @@ These updates are outside the scope of this document and have not been made.
 | FR-003, AC-003-1, IED-02 | Define address matching by its three components, and describe potential matches caused by incomplete addresses (BR-006, BR-007). Record the confirmed active statuses, which are still TBD there. |
 | FR-006 | Remove "Rescheduled", if approved, and reference the transition matrix. AC-006-3 and AC-006-5 depend on it. |
 | FR-010, AC-010-5 | They leave an override open. BR-021 prevents the assignment. Also state that consecutive intervals are allowed (BR-020). |
-| FR-011 | It describes both administrative roles as initially equivalent. BR-027 and BR-028 give operators fewer account permissions. |
 | FR-014, AC-014-3 | The photograph is a proposal there and a requirement in BR-040. |
 | FR-015 | Add the proposed Rejected confirmation status, the reason for dissatisfaction, and technical completion after a rejection (BR-043). |
 | FR-016 | Add the account rules in BR-027 to BR-033. |
@@ -330,5 +337,5 @@ These updates are outside the scope of this document and have not been made.
 | Document | Required update |
 |---|---|
 | `decisions.md` | Consolidate IED-01 to IED-04 and the confirmed workshop and review decisions (OQ-20). |
-| `project-overview.md` | Record the statuses described by the customer (OQ-19). System user roles and permissions are still TBD there and could reference this document. |
+| `project-overview.md` | Record the statuses described by the customer (OQ-19). |
 | `README.md` | The status still says that requirements are not documented. |

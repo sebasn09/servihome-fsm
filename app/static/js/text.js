@@ -34,8 +34,11 @@ export function formatDateTime(value) {
   return dateFormat.format(new Date(value));
 }
 
-/** Explain why information could not be loaded. */
+/** Explain why information could not be loaded. Without permission, the session continues. */
 export function loadErrorMessage(error, notFoundMessage) {
+  if (error.status === 403) {
+    return "No tiene permiso para consultar esta información.";
+  }
   if (error.status === 404) {
     return notFoundMessage;
   }
@@ -43,13 +46,17 @@ export function loadErrorMessage(error, notFoundMessage) {
     return "La solicitud no es válida.";
   }
   if (error.status) {
-    return `Ocurrió un error inesperado en el servidor (código ${error.status}).`;
+    return unexpectedErrorMessage(error);
   }
   return "No se pudo conectar con el servidor. Compruebe que la aplicación esté en ejecución.";
 }
 
 /** Explain why a registration failed. Without a clear response, it could have been saved. */
 export function saveErrorMessage(error, notFoundMessage) {
+  if (error.status === 403) {
+    // The server checks the permission before saving anything.
+    return "No tiene permiso para realizar esta acción. No se guardó ningún registro.";
+  }
   if (error.status === 404) {
     return notFoundMessage;
   }
@@ -57,7 +64,7 @@ export function saveErrorMessage(error, notFoundMessage) {
     return "Algunos datos no son válidos. Revise el formulario.";
   }
   const reason = error.status
-    ? `Ocurrió un error inesperado en el servidor (código ${error.status}).`
+    ? unexpectedErrorMessage(error)
     : "No se recibió una respuesta válida del servidor.";
   return `${reason} Revise la lista antes de intentarlo de nuevo, porque el registro pudo haberse guardado.`;
 }
@@ -72,5 +79,16 @@ export function signInErrorMessage(error) {
     const wait = minutes === 1 ? "1 minuto" : `${minutes} minutos`;
     return `Demasiados intentos. Espere ${wait} antes de intentarlo de nuevo.`;
   }
-  return loadErrorMessage(error, "No se encontró el servicio de sesiones.");
+  return sessionErrorMessage(error);
+}
+
+/** Explain why the session could not be checked. It does not depend on permissions. */
+export function sessionErrorMessage(error) {
+  return error.status === 403
+    ? unexpectedErrorMessage(error)
+    : loadErrorMessage(error, "No se encontró el servicio de sesiones.");
+}
+
+function unexpectedErrorMessage(error) {
+  return `Ocurrió un error inesperado en el servidor (código ${error.status}).`;
 }

@@ -8,7 +8,7 @@
 
 import { getSession, signIn, signOut, stopDataRequests, whenSessionEnds } from "./api.js";
 import { RequestForm } from "./form.js";
-import { loadErrorMessage, signInErrorMessage } from "./text.js";
+import { sessionErrorMessage, signInErrorMessage } from "./text.js";
 
 // In every tab: signing out was requested, and the server has not confirmed it.
 const SIGN_OUT_PENDING = "servihome-sign-out-pending";
@@ -170,7 +170,7 @@ function showSignIn() {
 
 function showCheckFailed(failure) {
   showScreen("No se pudo comprobar la sesión", {
-    failure: loadErrorMessage(failure, "No se encontró el servicio de sesiones."),
+    failure: sessionErrorMessage(failure),
     action: { label: "Reintentar", run: () => location.reload() },
   });
   title.focus();

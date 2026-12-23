@@ -4,7 +4,8 @@ from collections.abc import Sequence
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.api.dependencies import SessionDependency, require_user
+from app.api.authorization import authorize
+from app.api.dependencies import SessionDependency
 from app.models import ServiceOrder
 from app.schemas.order import OrderCreate, OrderRead
 from app.schemas.types import RecordId
@@ -13,8 +14,11 @@ from app.services import orders
 router = APIRouter(
     prefix="/orders",
     tags=["orders"],
-    dependencies=[Depends(require_user)],
-    responses={status.HTTP_401_UNAUTHORIZED: {"description": "Not authenticated"}},
+    dependencies=[Depends(authorize)],
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"description": "Not authenticated"},
+        status.HTTP_403_FORBIDDEN: {"description": "Not allowed"},
+    },
 )
 
 
