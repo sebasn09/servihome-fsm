@@ -15,6 +15,7 @@ Log of approved project and architectural decisions.
 | [DEC-007](#dec-007-api-testing-approach) | 2026-12-19 | API testing approach | Sebastián (Lead Engineer) |
 | [DEC-008](#dec-008-service-order-creation) | 2026-12-19 | Service order creation | Sebastián (Lead Engineer). Pending customer approval |
 | [DEC-009](#dec-009-end-to-end-testing-approach) | 2026-12-22 | End-to-end testing approach | Sebastián (Lead Engineer) |
+| [DEC-010](#dec-010-end-to-end-tests-in-github-actions) | 2026-12-22 | End-to-end tests in GitHub Actions | Sebastián (Lead Engineer) |
 
 ### DEC-001: Preliminary technology stack
 
@@ -363,9 +364,43 @@ interface was only checked manually.
   support for it yet.
 - The two groups of tests cannot run in the same command, because Playwright keeps an event loop running
   that conflicts with the asynchronous tests.
-- GitHub Actions does not run the end-to-end tests. Adding them needs its own issue.
+- GitHub Actions did not run the end-to-end tests at first. They were added later, in
+  [DEC-010](#dec-010-end-to-end-tests-in-github-actions).
 
 The tests are described in [test-strategy.md](test-strategy.md#web-interface-validation).
+
+### DEC-010: End-to-end tests in GitHub Actions
+
+- **Date:** 2026-12-22
+- **Approved by:** Sebastián (Lead Engineer)
+
+**Context:** the end-to-end tests ([DEC-009](#dec-009-end-to-end-testing-approach)) only ran on the
+developer's computer, so a pull request could break the web interface without a failed check.
+
+**Decision:**
+
+- **Job:** `End-to-end tests`, in the existing workflow and independent from `Python tests`, which does not
+  change. Both run at the same time, for the same events and with read-only permissions.
+- **Environment:** a new `.venv` on `windows-latest` with Python 3.14.10, because the tests look for the
+  browser in it.
+- **Browser:** only the Chromium build without a visible window, which is the one that these tests use by
+  default. It avoids downloading the complete browser.
+- **Failures:** the screenshots and traces are uploaded as an artifact for seven days, with the official
+  `actions/upload-artifact`. Nothing else is uploaded.
+- **Time limits:** 5 minutes for the tests and 15 for the job. If the tests exceed theirs, the step fails and
+  the upload can still be attempted.
+
+**Consequences:**
+
+- The artifacts are not guaranteed. They can be missing or incomplete if the tests exceed their limit, and
+  are not uploaded if the run is canceled or the job exceeds its limit.
+- The repository is public, so anyone with a GitHub account can download the artifacts. The tests must only
+  use fictional data.
+- Dependencies and the browser are downloaded in every run, because there is no cache.
+- A failed job does not block a merge by itself. Requiring it needs a change in the repository settings,
+  which is TBD.
+
+The workflow is described in [test-strategy.md](test-strategy.md#continuous-integration).
 
 ## Entry template
 

@@ -74,7 +74,8 @@ Execution status ([local and GitHub-hosted results](#continuous-integration) are
 | Issue #30: customers and adapted health check tests | Passed | Passed for the pull request (run 50562322835) and for `main` (run 50562622352), with 61 tests |
 | Issue #32: service order creation and lookup | Passed | Passed for the pull request (run 50566343602) and for `main` (run 50566591686), with 185 tests |
 | Issue #34: web interface files | Passed | Passed for the pull request (run 50570988841) and for `main` (run 50571228975), with 212 tests |
-| Issue #36: end-to-end tests | Passed, with 36 tests | Not included in the workflow |
+| Issue #36: end-to-end tests | Passed, with 36 tests | The 212 tests in `tests/` passed for the pull request (run 51239132173) and for `main` (run 51239645158). The workflow did not include the end-to-end tests yet |
+| Issue #38: end-to-end tests in GitHub Actions | Passed, with 212 and 36 tests | Pending until the change is pushed in a pull request |
 
 ### Service order coverage
 
@@ -98,7 +99,7 @@ Passing these tests does not mean that the customer has approved the criteria. T
 
 The [end-to-end tests](../README.md#run-the-end-to-end-tests) in `e2e/` use the interface in Chromium with
 Playwright ([DEC-009](decisions.md#dec-009-end-to-end-testing-approach)). They are 36 tests, separate from
-those in `tests/`:
+those in `tests/`: 17 use the browser, and 19 check the test environment.
 
 **With the real server and database** (`test_customers.py` and `test_orders.py`):
 
@@ -141,7 +142,6 @@ text, which are the ones that assistive technologies use.
 Limitations:
 
 - They use an emulated mobile size, not a real device.
-- They only run on the developer's computer. GitHub Actions does not run them.
 - The protection of the development database does not detect `ATTACH DATABASE`, which nothing uses.
 
 The Lead Engineer also validated manually, for Issue #34, customer registration and search, order creation
@@ -252,8 +252,21 @@ Passing these internal gates does not replace customer approval.
 ## Continuous integration
 
 The [CI workflow](../.github/workflows/ci.yml) is the automated quality gate. It runs in GitHub Actions
-for pull requests that target `main` and for pushes to `main`. Its job fails if the dependencies cannot
-be installed, if they are not compatible, or if any test fails.
+for pull requests that target `main` and for pushes to `main`. It has two jobs, which run at the same time
+and do not depend on each other:
+
+| Job | Tests | Time limit |
+|---|---|---|
+| **Python tests** | `tests/` | 10 minutes |
+| **End-to-end tests** ([DEC-010](decisions.md#dec-010-end-to-end-tests-in-github-actions)) | `e2e/`, in Chromium without a visible window | 15 minutes, with 5 for the tests |
+
+A job fails if the dependencies or the browser cannot be installed, if the dependencies are not compatible,
+or if any of its tests fails.
+
+When end-to-end tests fail, their screenshots and traces are uploaded as an artifact for seven days. Only the
+17 tests that use the browser produce them, so a failure in the other 19 shows a warning instead. The
+artifact can be missing or incomplete after a time limit, and is not uploaded if the run is canceled. The
+[README](../README.md#continuous-integration) explains how to use it.
 
 Local and GitHub-hosted results are different evidence:
 
@@ -267,7 +280,7 @@ for that change has finished successfully in GitHub.
 
 Limitations:
 
-- The workflow runs all the tests in `tests/`. It does not run the end-to-end tests in `e2e/`.
+- The end-to-end tests only run on Windows, and without a visible window.
 - The workflow reports failures, but does not block a merge by itself. Requiring it needs a change in
   the repository settings, which is TBD.
 

@@ -202,7 +202,10 @@ PLAYWRIGHT_BROWSERS_PATH="$PWD/.venv/ms-playwright" python -m playwright show-tr
 ## Continuous integration
 
 The [CI workflow](.github/workflows/ci.yml) uses GitHub Actions to install the pinned dependencies,
-check their compatibility and run the tests on Windows with Python 3.14.10.
+check their compatibility and run the tests on Windows with Python 3.14.10. Its two jobs are independent:
+
+- **Python tests:** the tests in `tests/`.
+- **End-to-end tests:** the ones in `e2e/`, in Chromium without a visible window.
 
 It runs on:
 
@@ -211,10 +214,16 @@ It runs on:
 
 To inspect the results:
 
-1. Open the pull request and look at the **Python tests** check, or open the **Actions** tab of the
+1. Open the pull request and look at the checks of both jobs, or open the **Actions** tab of the
    repository and select the **CI** workflow.
-2. Open a run and select the **Python tests** job.
+2. Open a run and select a job.
 3. Expand a step to read its output. A failed step is marked in red, and the job fails with it.
+
+When end-to-end tests that use the browser fail, the run normally has an artifact with their screenshots and
+traces, named `e2e-failures-` and the number of the attempt. It is kept for seven days, and may be missing or
+incomplete if the run is canceled or exceeds a time limit. To use it, sign in to GitHub, download it from the
+**Artifacts** section of the run summary, extract it, and
+[open the trace](#run-the-end-to-end-tests).
 
 ## Team
 
