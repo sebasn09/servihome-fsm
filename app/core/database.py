@@ -18,7 +18,8 @@ def sqlite_url(path: Path) -> URL:
 
 def create_database_engine(url: URL) -> Engine:
     """Create a SQLite engine that enforces foreign keys on every connection."""
-    new_engine = create_engine(url)
+    # Without the values in the errors, the log cannot include password or session hashes.
+    new_engine = create_engine(url, hide_parameters=True)
     event.listen(new_engine, "connect", _enable_foreign_keys)
     return new_engine
 

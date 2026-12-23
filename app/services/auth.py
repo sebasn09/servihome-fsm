@@ -1,0 +1,191 @@
+"""Administrator accounts and their sessions."""
+
+import math
+import re
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from threading import BoundedSemaphore
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.security import (
+    hash_password,
+    hash_token,
+    new_token,
+    normalize_password,
+    unmatchable_hash,
+    verify_password,
+)
+from app.models import User, UserCredential
+from app.models.base import utc_now
+from app.repositories import auth
+from app.services.passwords import MAX_LENGTH, check_new_password
+
+ADMINISTRATOR = "administrator"
+# The database has the same limits.
+USERNAME = re.compile(r"[a-z0-9._-]{3,50}")
+
+SESSION_LIFETIME = timedelta(hours=12)
+MAX_INACTIVITY = timedelta(minutes=30)
+# Saving every request would be slow, so a session can end up to this time earlier.
+ACTIVITY_INTERVAL = timedelta(minutes=1)
+# Each check uses 128 MiB of memory.
+_password_checks = BoundedSemaphore(2)
+
+
+class AccountError(ValueError):
+    """An account cannot be created or changed. The message can be shown to the user."""
+
+
+class InvalidCredentialsError(Exception):
+    """The user cannot sign in. The reason is never explained."""
+
+
+@dataclass(frozen=True)
+class SignedInUser:
+    username: str
+    name: str
+
+
+@dataclass(frozen=True)
+class ActiveSession:
+    user: SignedInUser
+    # Seconds.
+    expires_in: int
+
+
+def normalize_username(value: str) -> str:
+    """Return the username as it is stored, without a difference between uppercase and lowercase."""
+    username = value.strip().lower()
+    # Some letters of other alphabets become normal ones in lowercase, so the original is checked.
+    if not value.strip().isascii() or not USERNAME.fullmatch(username):
+        raise AccountError(
+            "The username must have between 3 and 50 characters: letters without accents, numbers, "
+            "periods, underscores and hyphens."
+        )
+    return username
+
+
+def limited_username(value: str) -> str:
+    """Name used to count attempts. All the usernames that cannot exist are counted together."""
+    try:
+        return normalize_username(value)
+    except AccountError:
+        return ""
+
+
+def create_administrator(session: Session, *, name: str, username: str, password: str) -> None:
+    """Create an active administrator who can sign in."""
+    username = normalize_username(username)
+    name = name.strip()
+    if not name:
+        raise AccountError("The name is required.")
+    check_new_password(password, username=username, name=name)
+    # It is slow, so it is done before the transaction.
+    password_hash = hash_password(password)
+
+    try:
+        with session.begin():
+            user = User(name=name, role=ADMINISTRATOR, is_active=True)
+            credential = UserCredential(user=user, username=username, password_hash=password_hash)
+            auth.add_credential(session, credential)
+    except IntegrityError:
+        # The other values are already valid. The original error is hidden because it has the hash.
+        raise AccountError("The username is already in use.") from None
+
+
+def reset_password(session: Session, *, username: str, password: str) -> None:
+    """Change the password of an administrator, and end all their sessions at the same time."""
+    username = normalize_username(username)
+    with session.begin():
+        name = _get_administrator(session, username).user.name
+    check_new_password(password, username=username, name=name)
+    password_hash = hash_password(password)
+
+    with session.begin():
+        credential = _get_administrator(session, username)
+        credential.password_hash = password_hash
+        auth.delete_user_sessions(session, credential.user_id)
+
+
+def _get_administrator(session: Session, username: str) -> UserCredential:
+    credential = auth.get_credential(session, username)
+    if credential is None or credential.user.role != ADMINISTRATOR:
+        raise AccountError("There is no administrator with that username.")
+    return credential
+
+
+def sign_in(
+    session: Session, *, username: str, password: str, previous_token: str | None = None
+) -> tuple[str, ActiveSession]:
+    """Start a session, and return its token. The previous session of the same browser is ended."""
+    if len(normalize_password(password)) > MAX_LENGTH:
+        raise InvalidCredentialsError
+    # The same work is done when the user does not exist, so the time does not reveal it.
+    user = None
+    password_hash = unmatchable_hash()
+    with session.begin():
+        credential = auth.get_credential(session, limited_username(username))
+        if credential is not None:
+            user = SignedInUser(username=credential.username, name=credential.user.name)
+            user_id, password_hash = credential.user_id, credential.password_hash
+    with _password_checks:
+        matches = verify_password(password, password_hash)
+    if user is None or not matches:
+        raise InvalidCredentialsError
+
+    now = utc_now()
+    token = new_token()
+    with session.begin():
+        auth.delete_ended_sessions(session, now=now, inactive_since=now - MAX_INACTIVITY)
+        if previous_token is not None:
+            auth.delete_session(session, hash_token(previous_token))
+        # The role, the state or the password could have changed since they were read.
+        saved = auth.add_session(
+            session,
+            user_id=user_id,
+            password_hash=password_hash,
+            role=ADMINISTRATOR,
+            token_hash=hash_token(token),
+            now=now,
+            expires_at=now + SESSION_LIFETIME,
+        )
+        if not saved:
+            raise InvalidCredentialsError
+    return token, ActiveSession(user, _seconds_left(now, now, now + SESSION_LIFETIME))
+
+
+def get_active_session(
+    session: Session, token: str, *, is_activity: bool = True
+) -> ActiveSession | None:
+    """Return the session of a token, or None if it has ended or the user cannot sign in anymore."""
+    now = utc_now()
+    # It has its own transaction, because the services start theirs afterwards.
+    with session.begin():
+        found = auth.find_session(
+            session,
+            token_hash=hash_token(token),
+            role=ADMINISTRATOR,
+            now=now,
+            inactive_since=now - MAX_INACTIVITY,
+        )
+        if found is None:
+            return None
+        last_activity_at = found.last_activity_at
+        if is_activity and now - last_activity_at >= ACTIVITY_INTERVAL:
+            auth.update_activity(session, found.id, now)
+            last_activity_at = now
+    user = SignedInUser(username=found.username, name=found.name)
+    return ActiveSession(user, _seconds_left(now, last_activity_at, found.expires_at))
+
+
+def sign_out(session: Session, token: str) -> None:
+    with session.begin():
+        auth.delete_session(session, hash_token(token))
+
+
+def _seconds_left(now: datetime, last_activity_at: datetime, expires_at: datetime) -> int:
+    """Time until the first of the two limits, rounded up."""
+    end = min(last_activity_at + MAX_INACTIVITY, expires_at)
+    return math.ceil((end - now).total_seconds())

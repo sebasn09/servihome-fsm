@@ -24,7 +24,7 @@ change any requirement or business rule: those are kept in [requirements.md](req
 | Technician assignment | FR-005 | BR-003, BR-011, BR-017, BR-019, BR-022, BR-025, BR-033 | No |
 | Service status tracking | FR-006 | BR-010 to BR-014 | No. New orders are Pending |
 | Basic scheduling conflict detection | FR-010 | BR-018 to BR-023 | No |
-| Authentication and role-based authorization | FR-011, FR-016 | BR-024 to BR-031, BR-033 | No |
+| Authentication and role-based authorization | FR-011, FR-016 | BR-024 to BR-031, BR-033 | No. Authentication for administrators was added [afterwards](#progress-after-sprint-1) |
 | Responsive web interface for administrators and technicians | FR-007, FR-008 | BR-025, BR-026 | Minimal |
 | Basic order history and audit tracking | FR-012 | BR-014, BR-045 to BR-049 | No |
 | Work completion notes | FR-013 | BR-039 | No |
@@ -74,16 +74,23 @@ does not require photographs to complete an order in the MVP (MQ-08).
 
 Sprint 1 only covers part of some requirements, so they cannot be reported as complete:
 
-- **No access control:** AC-001-3 and NFR-001 cannot be met until authentication and authorization
-  exist. Anyone who can reach the application can register and consult customers
-  and service orders.
+- **No access control:** Sprint 1 did not include authentication or authorization. Authentication was added
+  [afterwards](#progress-after-sprint-1). Permissions by role are still missing, so NFR-001 is only partly
+  met.
 - **Local prototype:** the web interface only covers customers and basic service orders, and is not ready
-  for production. AC-007-3 is not met, because it does not distinguish technicians from other users. Its
+  for production. Its
   remaining limitations are in [architecture.md](architecture.md#web-interface).
 - **No duplicate warnings:** orders can be created without the checks in FR-003.
-- **No order history:** each history entry needs a responsible user (BR-045), and there are no
-  authenticated users yet.
+- **No order history:** each history entry needs a responsible user (BR-045). Users can be identified now, but
+  the history is not implemented.
 - **Partial listing:** orders have no technician or status changes, so FR-007 is only partly covered.
+
+### Progress after Sprint 1
+
+Sprint 2 is in progress. Its Issue #41 adds the first part of increment 2: authentication for administrators,
+with sessions, a sign-in form and local commands to create an administrator and reset a password
+([DEC-011](decisions.md#dec-011-authentication-and-sessions)). It does not include permissions by role, access
+for other roles, account management or order history.
 
 ## Proposed implementation sequence
 
@@ -93,7 +100,7 @@ Each increment includes its automated tests and the interface that it needs.
 | Increment | Content | Reason for the order | Needs a decision on |
 |---|---|---|---|
 | **1. MVP foundation** | Sprint 1 | Base for everything else | None |
-| **2. Access and history** | Authentication, roles, accounts and order history | Later operations need an identified user, permissions and a history entry | OQ-06, OQ-15, OQ-29, BQ-07, BQ-09, MQ-09 |
+| **2. Access and history** | Authentication, roles, accounts and order history | Later operations need an identified user, permissions and a history entry | OQ-06, OQ-15, BQ-07, BQ-09, MQ-09. OQ-29 is resolved internally for administrators |
 | **3. Duplicate detection** | Address matching, warnings and operator decisions | High customer priority, and only depends on order creation | OQ-02, OQ-10, BQ-02, MQ-10 |
 | **4. Assignment and execution** | Technician assignment, scheduling conflicts, status tracking, technician interface and completion notes | Needs technician accounts and permissions | OQ-09, OQ-13, OQ-14, BQ-03, BQ-04, BQ-12, MQ-10, MQ-11 |
 | **5. Order management** | Modification, cancellation and rescheduling | Reuses the duplicate, scheduling, status and history rules | OQ-30, BQ-06, MQ-11 |

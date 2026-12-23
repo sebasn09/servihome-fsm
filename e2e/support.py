@@ -2,19 +2,32 @@
 
 import asyncio
 import contextlib
+import json
 import os
 import re
 import time
 from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import timedelta
 from pathlib import Path
 from threading import Thread
 
 import uvicorn
 from fastapi import FastAPI
-from playwright.sync_api import Locator, Page, Request
-from sqlalchemy import Engine
+from playwright.sync_api import Locator, Page, Request, expect
+from sqlalchemy import Engine, select, update
+from sqlalchemy.orm import Session
+
+from app.models import UserSession
+from app.models.base import utc_now
 
 TIMEOUT = 10
+
+# Fictional customer of the authentication tests, and the messages of the interface.
+CUSTOMER = "Beatriz Inventada"
+PHONE = "000-7777"
+ENDED = "La sesión terminó. Inicie sesión de nuevo para continuar."
+SIGNED_OUT = "La sesión se cerró correctamente."
 
 
 def is_database_inside(database: str | bytes | os.PathLike[str], folder: Path) -> bool:
@@ -24,6 +37,13 @@ def is_database_inside(database: str | bytes | os.PathLike[str], folder: Path) -
     """
     name = os.fsdecode(database)
     return not name.lower().startswith("file:") and Path(name).resolve().is_relative_to(folder)
+
+
+@dataclass(frozen=True)
+class Administrator:
+    name: str
+    username: str
+    password: str = field(repr=False)
 
 
 class LiveServer:
@@ -122,6 +142,14 @@ class WebInterface:
         term = self.panel.get_by_role("term").filter(has_text=re.compile(f"^{re.escape(name)}$"))
         return term.locator("xpath=following-sibling::dd[1]")
 
+    def heading(self, name: str) -> Locator:
+        return self.page.get_by_role("heading", name=name, exact=True)
+
+    def sign_in(self, username: str, password: str) -> None:
+        self.page.get_by_label("Usuario").fill(username)
+        self.page.get_by_label("Contraseña").fill(password)
+        self.button("Iniciar sesión").click()
+
     def registrations(self) -> int:
         """Number of POST requests sent by the page."""
         return sum(request.method == "POST" for request in self.requests)
@@ -141,3 +169,44 @@ class WebInterface:
         self.field("Prioridad").select_option("Alta")
         self.field("Descripción").fill("Fuga ficticia")
         self.field("Notas adicionales (opcional)").fill("Nota ficticia")
+
+
+def count_sessions(server: LiveServer) -> int:
+    with Session(server.engine) as session:
+        return len(session.scalars(select(UserSession)).all())
+
+
+def end_sessions(server: LiveServer) -> None:
+    """End every session in the server, as if 12 hours had passed."""
+    with Session(server.engine) as session, session.begin():
+        session.execute(update(UserSession).values(expires_at=utc_now() - timedelta(seconds=1)))
+
+
+def requested(web: WebInterface, *paths: str) -> list[str]:
+    """Requests of the page to those paths of the API."""
+    urls = [request.url.removeprefix(web.url).split("?")[0] for request in web.requests]
+    return [url for url in urls if url.startswith(paths)]
+
+
+def expect_no_data(page: Page) -> None:
+    """The data is not in the page, not even hidden. The views and the navigation are not shown."""
+    expect(page.get_by_role("navigation")).to_have_count(0)
+    expect(page.locator(".view:visible")).to_have_count(0)
+    content = page.content()
+    assert CUSTOMER not in content
+    assert PHONE not in content
+
+
+def open_customer(web: WebInterface) -> None:
+    """Show the fictional customer in the list and in the panel."""
+    web.open("#clientes")
+    web.button(CUSTOMER).click()
+    expect(web.detail("Teléfono")).to_have_text(PHONE)
+
+
+def read_storage(page: Page) -> dict[str, str]:
+    """Everything that scripts can read in the browser storage. No cookie can be read."""
+    script = "JSON.stringify([{...localStorage}, {...sessionStorage}, document.cookie])"
+    local, session, cookie = json.loads(page.evaluate(script))
+    assert cookie == ""
+    return local | session

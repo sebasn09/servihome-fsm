@@ -1,0 +1,307 @@
+"""Tests for the administrator commands. They use random passwords and an isolated database."""
+
+import getpass
+import secrets
+import sys
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from sqlalchemy import Engine, event, select, text
+from sqlalchemy.orm import Session
+
+from app import cli
+from app.core.security import verify_password
+from app.models import User, UserCredential, UserSession
+
+Run = Callable[..., int]
+pytestmark = pytest.mark.usefixtures("fast_hashing")
+
+
+@pytest.fixture
+def run(engine: Engine, monkeypatch: pytest.MonkeyPatch) -> Run:
+    """Run a command with the isolated database, as if the texts were typed in a terminal."""
+
+    def run_command(command: str, *visible: str, hidden: tuple[str, ...]) -> int:
+        typed, secret = iter(visible), iter(hidden)
+        monkeypatch.setattr(cli, "_require_terminal", lambda: None)
+        monkeypatch.setattr("builtins.input", lambda _: next(typed))
+        monkeypatch.setattr(getpass, "getpass", lambda _: next(secret))
+        return cli.main([command], lambda: Session(engine))
+
+    return run_command
+
+
+def new_password() -> str:
+    return secrets.token_urlsafe(20)
+
+
+def add_sessions(engine: Engine, user_id: int, *tokens: str) -> None:
+    now = datetime.now(UTC)
+    with Session(engine) as session, session.begin():
+        for token in tokens:
+            values = {"last_activity_at": now, "expires_at": now + timedelta(hours=12)}
+            session.add(UserSession(user_id=user_id, token_hash=token, **values))
+
+
+def saved_credential(engine: Engine, username: str) -> tuple[int, str]:
+    with Session(engine) as session:
+        credential = session.scalars(
+            select(UserCredential).where(UserCredential.username == username)
+        ).one()
+        return credential.user_id, credential.password_hash
+
+
+def test_administrator_is_created(
+    run: Run, engine: Engine, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """TC-016-01: the command creates an active administrator, and never shows the password."""
+    password = new_password()
+
+    assert run("create-admin", " Ana Ficticia ", " Ana.Ficticia ", hidden=(password,) * 2) == 0
+
+    with Session(engine) as session:
+        credential = session.scalars(select(UserCredential)).one()
+        user = credential.user
+        assert (user.name, user.role, user.is_active) == ("Ana Ficticia", "administrator", True)
+        assert credential.username == "ana.ficticia"
+        assert verify_password(password, credential.password_hash)
+        for table in ("users", "user_credentials"):
+            assert password not in str(session.execute(text(f"SELECT * FROM {table}")).all())
+    output = capsys.readouterr()
+    assert password not in output.out + output.err
+
+
+@pytest.mark.parametrize("username", ["ana.ficticia", "ANA.Ficticia"])
+def test_repeated_username_is_rejected(
+    run: Run, engine: Engine, capsys: pytest.CaptureFixture[str], username: str
+) -> None:
+    """TC-016-02: a username is unique, without a difference between uppercase and lowercase."""
+    run("create-admin", "Ana Ficticia", "ana.ficticia", hidden=(new_password(),) * 2)
+    before = saved_credential(engine, "ana.ficticia")
+
+    assert run("create-admin", "Luis Inventado", username, hidden=(new_password(),) * 2) == 1
+
+    output = capsys.readouterr()
+    assert "already in use" in output.err
+    assert "scrypt" not in output.out + output.err
+    assert saved_credential(engine, "ana.ficticia") == before
+    with Session(engine) as session:
+        assert session.scalars(select(User.name)).all() == ["Ana Ficticia"]
+
+
+@pytest.mark.parametrize(
+    ("name", "username", "message"),
+    [
+        pytest.param("Ana Ficticia", "an", "between 3 and 50", id="short"),
+        pytest.param("Ana Ficticia", "a" * 51, "between 3 and 50", id="long"),
+        pytest.param("Ana Ficticia", "ana ficticia", "between 3 and 50", id="space"),
+        pytest.param("Ana Ficticia", "aña.ficticia", "between 3 and 50", id="accent"),
+        # The Kelvin sign becomes a normal "k" in lowercase.
+        pytest.param("Ana Ficticia", "ana.\u212aelvin", "between 3 and 50", id="other-alphabet"),
+        pytest.param("  ", "ana.ficticia", "name is required", id="name"),
+    ],
+)
+def test_invalid_account_is_rejected(
+    run: Run,
+    engine: Engine,
+    capsys: pytest.CaptureFixture[str],
+    name: str,
+    username: str,
+    message: str,
+) -> None:
+    """TC-016-03: the application rejects names and usernames that are not valid."""
+    assert run("create-admin", name, username, hidden=(new_password(),) * 2) == 1
+
+    assert message in capsys.readouterr().err
+    with Session(engine) as session:
+        assert session.scalars(select(User)).all() == []
+
+
+@pytest.mark.parametrize(
+    ("passwords", "message"),
+    [
+        pytest.param(("frase corta",) * 2, "between 15 and 128", id="short"),
+        pytest.param(("frase ficticia uno", "frase ficticia dos"), "are different", id="different"),
+    ],
+)
+def test_invalid_password_saves_nothing(
+    run: Run,
+    engine: Engine,
+    capsys: pytest.CaptureFixture[str],
+    passwords: tuple[str, str],
+    message: str,
+) -> None:
+    """TC-016-04: a password that is not valid, or was typed incorrectly, creates nothing."""
+    assert run("create-admin", "Ana Ficticia", "ana.ficticia", hidden=passwords) == 1
+
+    output = capsys.readouterr()
+    assert message in output.err
+    assert not any(password in output.out + output.err for password in passwords)
+    with Session(engine) as session:
+        assert session.scalars(select(User)).all() == []
+
+
+def test_password_reset_ends_only_the_sessions_of_that_user(run: Run, engine: Engine) -> None:
+    """TC-016-05: a reset replaces the password, and ends the sessions of that user only."""
+    old, new = new_password(), new_password()
+    run("create-admin", "Ana Ficticia", "ana.ficticia", hidden=(old, old))
+    run("create-admin", "Luis Inventado", "luis.inventado", hidden=(old, old))
+    ana, luis = (saved_credential(engine, name)[0] for name in ("ana.ficticia", "luis.inventado"))
+    add_sessions(engine, ana, "ana-1", "ana-2")
+    add_sessions(engine, luis, "luis-1")
+
+    assert run("reset-password", "Ana.Ficticia", hidden=(new, new)) == 0
+
+    password_hash = saved_credential(engine, "ana.ficticia")[1]
+    assert verify_password(new, password_hash)
+    assert not verify_password(old, password_hash)
+    assert verify_password(old, saved_credential(engine, "luis.inventado")[1])
+    with Session(engine) as session:
+        assert session.scalars(select(UserSession.token_hash)).all() == ["luis-1"]
+
+
+@pytest.mark.parametrize("statement", ["UPDATE user_credentials", "DELETE FROM user_sessions"])
+def test_failed_reset_changes_nothing(
+    run: Run, engine: Engine, capsys: pytest.CaptureFixture[str], statement: str
+) -> None:
+    """TC-016-06: the password and the sessions change together, or not at all."""
+    old, new = new_password(), new_password()
+    run("create-admin", "Ana Ficticia", "ana.ficticia", hidden=(old, old))
+    before = saved_credential(engine, "ana.ficticia")
+    add_sessions(engine, before[0], "ana-1")
+
+    def fail(_connection, cursor, sql, *_) -> None:
+        if sql.startswith(statement):
+            # The change is made first, so the test also checks that it is undone.
+            cursor.execute("DELETE FROM user_sessions")
+            cursor.execute("INSERT INTO missing_table VALUES (1)")
+
+    event.listen(engine, "before_cursor_execute", fail)
+    try:
+        assert run("reset-password", "ana.ficticia", hidden=(new, new)) == 1
+    finally:
+        event.remove(engine, "before_cursor_execute", fail)
+
+    output = capsys.readouterr()
+    assert "database is not available" in output.err
+    assert "scrypt" not in output.out + output.err
+    assert saved_credential(engine, "ana.ficticia") == before
+    with Session(engine) as session:
+        assert session.scalars(select(UserSession.token_hash)).all() == ["ana-1"]
+
+
+@pytest.mark.parametrize("role", [None, "field_technician"])
+def test_reset_needs_an_administrator(
+    run: Run, engine: Engine, capsys: pytest.CaptureFixture[str], role: str | None
+) -> None:
+    """TC-016-07: a user who does not exist, or is not an administrator, cannot be changed."""
+    if role:
+        with Session(engine) as session, session.begin():
+            user = User(name="Luis Inventado", role=role, is_active=True)
+            session.add(UserCredential(user=user, username="luis.inventado", password_hash="test"))
+
+    assert run("reset-password", "luis.inventado", hidden=(new_password(),) * 2) == 1
+
+    assert "no administrator with that username" in capsys.readouterr().err
+    if role:
+        assert saved_credential(engine, "luis.inventado")[1] == "test"
+
+
+def test_missing_tables_are_explained(
+    empty_engine: Engine, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """TC-016-08: a database that is not updated is explained, without showing the password hash."""
+    password = new_password()
+    typed = iter(["Ana Ficticia", "ana.ficticia"])
+    monkeypatch.setattr(cli, "_require_terminal", lambda: None)
+    monkeypatch.setattr("builtins.input", lambda _: next(typed))
+    monkeypatch.setattr(getpass, "getpass", lambda _: password)
+
+    assert cli.main(["create-admin"], lambda: Session(empty_engine)) == 1
+
+    output = capsys.readouterr()
+    assert "not updated" in output.err
+    assert password not in output.out + output.err
+    assert "scrypt" not in output.out + output.err
+
+
+def test_commands_need_a_terminal(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """TC-016-09: nothing is requested when the input comes from a file or another program."""
+
+    def unexpected(*_: object) -> str:
+        raise AssertionError("Nothing should be requested")
+
+    class Redirected:
+        def isatty(self) -> bool:
+            return False
+
+    class Replaced:
+        def isatty(self) -> bool:
+            return True
+
+    monkeypatch.setattr("builtins.input", unexpected)
+    monkeypatch.setattr(getpass, "getpass", unexpected)
+    for command in ("create-admin", "reset-password"):
+        redirected = Redirected()
+        for stdin, original in ((redirected, redirected), (None, None), (Replaced(), Replaced())):
+            monkeypatch.setattr(sys, "stdin", stdin)
+            monkeypatch.setattr(sys, "__stdin__", original)
+            assert cli.main([command], unexpected) == 1
+            assert "interactive terminal" in capsys.readouterr().err
+
+
+def test_password_is_never_visible(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """TC-016-10: if the terminal cannot hide the password, the command stops before reading it."""
+
+    class Visible:
+        def readline(self, *_: object) -> str:
+            raise AssertionError("The password should not be read")
+
+        read = readline
+
+    monkeypatch.setattr(cli, "_require_terminal", lambda: None)
+    monkeypatch.setattr("builtins.input", lambda _: "ana.ficticia")
+    # getpass uses its visible alternative when the input is not the original terminal.
+    monkeypatch.setattr(getpass, "getpass", getpass.fallback_getpass)
+    monkeypatch.setattr(sys, "stdin", Visible())
+
+    def unexpected() -> Session:
+        raise AssertionError("The database should not be used")
+
+    assert cli.main(["reset-password"], unexpected) == 1
+    assert "cannot hide the password" in capsys.readouterr().err
+
+
+def test_password_is_not_an_argument(capsys: pytest.CaptureFixture[str]) -> None:
+    """TC-016-11: other arguments are rejected, so a password cannot stay in the command history."""
+    with pytest.raises(SystemExit) as error:
+        cli.main(["create-admin", "--password", "x"])
+
+    assert error.value.code == 2
+
+
+def test_characters_in_two_halves_are_joined(monkeypatch: pytest.MonkeyPatch) -> None:
+    """TC-016-12: Windows returns an emoji in two halves, and a browser sends only one character."""
+    monkeypatch.setattr(getpass, "getpass", lambda _: "clave \ud83d\udd27")
+
+    assert cli._read_hidden("") == "clave 🔧"
+
+
+def test_canceled_command_changes_nothing(
+    run: Run, engine: Engine, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """TC-016-13: canceling with Ctrl+C ends the command without changes."""
+
+    def cancel(_: str) -> str:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "_require_terminal", lambda: None)
+    monkeypatch.setattr("builtins.input", cancel)
+
+    assert cli.main(["create-admin"], lambda: Session(engine)) == 1
+    assert "Canceled" in capsys.readouterr().err

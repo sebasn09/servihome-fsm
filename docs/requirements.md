@@ -258,7 +258,8 @@ Native mobile applications are not confirmed as part of the MVP.
   from a mobile device.
 - **AC-008-4:** A technician cannot consult or update an order assigned to another technician or
   not assigned to anyone.
-- **AC-008-5** *(pending OQ-28)*: After an order is reassigned, the previous technician no longer has access to it.
+- **AC-008-5** *(pending OQ-28)*: After an order is reassigned, the previous technician no longer has access
+  to it.
 
 ### FR-009: Excel export
 
@@ -462,7 +463,9 @@ associated with their assigned role. Authorized administrative users can create,
 deactivate user accounts. Unauthenticated users cannot access protected functionality, and
 deactivated accounts cannot access the system.
 
-Authentication mechanisms, account recovery and detailed account management permissions are TBD.
+The authentication and account recovery mechanisms are defined internally in
+[DEC-011](decisions.md#dec-011-authentication-and-sessions), only for administrators. Detailed account
+management permissions are TBD.
 
 **Acceptance criteria:**
 
@@ -569,7 +572,7 @@ approval. Their priorities are TBD. Criteria marked *(pending)* depend on the it
 | **Source and approval** | Internal proposal, approved internally as a preliminary MVP proposal. Pending customer approval |
 | **Dependencies** | FR-011, FR-016, BR-024 to BR-026, BR-030 |
 | **Assumptions** | None |
-| **Still TBD** | Authentication mechanisms (OQ-29). Final permission matrix (OQ-06) |
+| **Still TBD** | Final permission matrix (OQ-06). Customer approval of the authentication mechanisms (OQ-29) |
 
 **Description:** User credentials, sessions and service order information are protected. Access
 permissions are enforced independently of the user interface. Passwords are not stored in plaintext,
@@ -700,8 +703,8 @@ Questions keep their original ID when their state changes:
 | State | Questions |
 |---|---|
 | **Resolved** | OQ-23, OQ-24 |
-| **Partially resolved** | OQ-01, OQ-03, OQ-10, OQ-11, OQ-19, OQ-20, OQ-21, OQ-22, OQ-25 |
-| **Open** | OQ-02, OQ-04 to OQ-09, OQ-12 to OQ-18, OQ-26 to OQ-34 |
+| **Partially resolved** | OQ-01, OQ-03, OQ-10, OQ-11, OQ-19, OQ-20, OQ-21, OQ-22, OQ-25, OQ-29 |
+| **Open** | OQ-02, OQ-04 to OQ-09, OQ-12 to OQ-18, OQ-26 to OQ-28, OQ-30 to OQ-34 |
 
 ### Pending definition or approval
 
@@ -716,7 +719,6 @@ Questions keep their original ID when their state changes:
 | OQ-09 | Is a mobile-responsive web interface approved, and are native applications confirmed as excluded? | FR-008 | TBD |
 | OQ-27 | Which statuses, besides completed and canceled, count as active or inactive for duplicate detection? To be addressed in Issue #3. | FR-003, FR-017 | TBD |
 | OQ-28 | Are exceptions needed so that a technician can consult orders that were reassigned to someone else? | FR-005, FR-008 | TBD |
-| OQ-29 | Which authentication and account recovery mechanisms will be used? How is the first administrative account created? | FR-016 | TBD |
 | OQ-30 | Which information can be modified, and in which statuses? What restricts cancellation? Which changes trigger a new duplicate or scheduling check, and what can the operator do after a warning? To be addressed in Issue #3. | FR-017 | TBD |
 | OQ-34 | Should the customer search ignore accents and the case of accented letters, so that "elida" or "élida" finds "Élida"? The Lead Engineer approved the current behavior for the initial MVP increment: only the case of unaccented letters is ignored. | FR-018 | TBD |
 
@@ -759,6 +761,7 @@ Questions keep their original ID when their state changes:
 | OQ-21 | Three roles are proposed, but two may have the same permissions. The 8 technicians and Laura account for 9 of the 12 employees. | Separate roles for Carlos and Laura are intentional, even with potentially equivalent permissions. | Final permissions (OQ-06) and access for other employees. | FR-011 |
 | OQ-22 | The administrative portal is an internal proposal, but it addresses two high customer priorities. | The classification as an internal solution proposal is correct. | Customer approval of the portal. | FR-007 |
 | OQ-25 | Customers frequently call to request updates, but no requirement gives them status information. | Customer-facing status tracking is a candidate for Phase 2. | Customer confirmation. | FR-006, FR-007 |
+| OQ-29 | Which authentication and account recovery mechanisms will be used? How is the first administrative account created? | Username, password and sessions stored in the database. The first administrator and the recovery of a password use local commands ([DEC-011](decisions.md#dec-011-authentication-and-sessions)). | Customer approval. Access and account recovery for the other roles. | FR-016 |
 
 ### Resolved questions
 

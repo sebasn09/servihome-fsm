@@ -9,11 +9,12 @@ Project context and development guidelines for Claude.
 - **Repository:** `servihome-fsm`
 - **Nature:** simulated customer engagement; the product itself is meant to be real and
   functional, for learning and portfolio purposes.
-- **Current phase:** Sprint 1. The development environment (Issue #22), the FastAPI application with a
-  health check (Issue #24), the database foundation (Issue #28), customer registration and lookup
-  (Issue #30), basic service order creation and lookup (Issue #32), the initial administrative web
-  interface (Issue #34), its end-to-end tests (Issue #36), and running them in GitHub Actions (Issue #38)
-  are authorized. See [Implementation authorization](#implementation-authorization).
+- **Current phase:** Sprint 2. In Sprint 1, the development environment (Issue #22), the FastAPI application with a health
+  check (Issue #24), the database foundation (Issue #28), customer registration and lookup (Issue #30), basic
+  service order creation and lookup (Issue #32), the initial administrative web interface (Issue #34), its
+  end-to-end tests (Issue #36), and running them in GitHub Actions (Issue #38) were authorized.
+  In Sprint 2, authentication for administrators (Issue #41) is authorized. See [Implementation
+  authorization](#implementation-authorization).
 
 ## Team
 
@@ -50,11 +51,12 @@ Read the relevant document before working on a task:
 - Application development is authorized incrementally, through issues assigned and approved by the Lead
   Engineer. Implement only what the assigned issue covers.
 - The authorized endpoints are the health check (Issue #24), customer registration, listing, search and
-  retrieval (Issue #30), and service order creation, listing and retrieval (Issue #32). The four models in
-  DEC-003 and their first migration are authorized (Issue #28). The web interface at `/` and its files in
-  `/static` are authorized for those endpoints only (Issue #34). Other business logic and endpoints,
-  including editing or deleting records, duplicate detection, assignment and status changes, and any
-  change to the models or migrations need an issue that authorizes each one.
+  retrieval (Issue #30), service order creation, listing and retrieval (Issue #32), and sign-in, session and
+  sign-out (Issue #41). The four models in DEC-003 and their first migration (Issue #28), and the credentials
+  and sessions in DEC-011 with theirs (Issue #41), are authorized. The web interface at `/` and its files in
+  `/static` are authorized for those endpoints only (Issue #34). Other business logic and endpoints, including
+  editing or deleting records, duplicate detection, assignment and status changes, account management,
+  permissions by role, and any change to the models or migrations need an issue that authorizes each one.
 - Do not implement functionality that depends on an open decision in `docs/mvp-scope.md`.
 - Do not add or update dependencies without justification and approval.
 - Docker is deferred to a later task. Continuous deployment is not authorized.
@@ -100,7 +102,9 @@ the repository folder:
 | Check compatibility | `python -m pip check` |
 | Run the tests | `python -m pytest` |
 | Run the end-to-end tests | `python -m pytest e2e` |
-| Run the application | `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000` |
+| Run the application | `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers` |
+| Create an administrator, in PowerShell | `.venv\Scripts\python.exe -m app.cli create-admin` |
+| Reset a password, in PowerShell | `.venv\Scripts\python.exe -m app.cli reset-password` |
 | Create or update the database | `python -m alembic upgrade head` |
 | Check that models and migrations match | `python -m alembic check` |
 | Lint | TBD |
@@ -116,6 +120,19 @@ Follow the structure of the customer functionality:
   `RecordId` for every ID received from a request.
 - **`app/services/`:** business logic and transactions, with `with session.begin():` for each write.
 - **`app/repositories/`:** SQLAlchemy queries, always parameterized. They never commit or roll back.
+
+### Authentication
+
+The approved rules are in `docs/decisions.md` (DEC-011).
+
+- Every new endpoint needs a session: use `dependencies=[Depends(require_user)]` in its router. A public one
+  needs approval, and a change in `PUBLIC` in `tests/test_auth.py`.
+- Never write passwords, tokens or their hashes in responses, logs, errors or the browser storage.
+- Never create default accounts. Create accounts and reset passwords only through `app/services/auth.py`.
+- Do not change the scrypt parameters, times or limits without approval. Keep the previous parameters in
+  `SUPPORTED_PARAMETERS` while there are hashes that use them.
+- Do not accept proxy headers, other origins or other computers without approval.
+- Do not run the administrator commands or migrations on `servihome.db` without approval.
 
 ### Service orders
 
@@ -136,6 +153,8 @@ The structure and behavior are in `docs/architecture.md` (Web interface).
 - Create elements with `app/static/js/dom.js` and show data as text. Never use `innerHTML`, scripts or
   styles inside the HTML.
 - Send requests only from `js/api.js`. Never retry a registration automatically.
+- Show data only from the function that `startSession()` calls. Never restore a session after a failed
+  sign-out.
 - Write visible text in Spanish, in `index.html` or the modules. Keep the code and comments in English, and
   the internal API values unchanged.
 - Do not show controls for functionality that does not exist.
@@ -144,7 +163,8 @@ The structure and behavior are in `docs/architecture.md` (Web interface).
 
 ### API tests
 
-- Use the `client` fixture in `tests/conftest.py`, which uses an isolated database, and mark the tests
+- Use the `client` fixture in `tests/conftest.py`, which uses an isolated database and has a session, or
+  `anonymous_client` without one. Use only random passwords. Mark the tests
   with `pytest.mark.anyio` (DEC-007). Do not use FastAPI's `TestClient`, which is deprecated with HTTPX.
 - The limitations of this approach are in `docs/test-strategy.md`.
 
@@ -153,10 +173,12 @@ The structure and behavior are in `docs/architecture.md` (Web interface).
 The approach is in `docs/decisions.md` (DEC-009), and the installation in `README.md`.
 
 - Keep them in `e2e/`, and run them separately from `tests/`. Use the `web`, `api`, `server` and
-  `add_customer` fixtures in `e2e/conftest.py`. Each test prepares its own data.
+  `add_customer` fixtures in `e2e/conftest.py`, or `guest` and `administrator` to start without a session.
+  Each test prepares its own data.
 - Do not weaken the protection of the development database, and do not use `ATTACH DATABASE`.
 - Find elements by role, label or text, use `expect()`, and never wait for a fixed time.
-- Prefer real responses. Put the tests that simulate or delay them in `test_simulated_responses.py`.
+- Prefer real responses. Put the tests that simulate or delay them, or the events of the browser, in
+  `test_simulated_responses.py`.
 - Install browsers only in `.venv/ms-playwright`, with `PLAYWRIGHT_BROWSERS_PATH`.
 - Run them after changing the web interface or the API that it uses, and update the tests with it.
 

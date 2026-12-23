@@ -1,9 +1,9 @@
 # Test Strategy
 
 **Status:** Preliminary strategy for the initial MVP. The [implemented tests](#implemented-tests) cover
-the health check, the database foundation, customer registration and lookup (FR-018),
-[part of the service order requirements](#service-order-coverage), and the
-[web interface](#web-interface-validation). No other requirement is covered yet.
+the health check, the database foundation, customer registration and lookup (FR-018), [part of the service
+order requirements](#service-order-coverage), [authentication for administrators](#authentication-coverage),
+and the [web interface](#web-interface-validation). No other requirement is covered yet.
 
 ## Objectives
 
@@ -48,8 +48,10 @@ the main paths of the critical workflows, because they are slower and need more 
 | Area | Test cases | Level | What they check |
 |---|---|---|---|
 | **Health check** | TC-HEALTH-001 to TC-HEALTH-003 | API | Successful response, expected JSON and an undefined endpoint |
-| **Migrations** | TC-DB-001, TC-DB-002, TC-DB-006, TC-DB-007 | Integration and database | Migration of an empty database, the four approved tables, downgrade and upgrade, and that the models match the migrations |
+| **Migrations** | TC-DB-001, TC-DB-002, TC-DB-006, TC-DB-007 | Integration and database | Migration of an empty database, the approved tables, downgrade and upgrade, and that the models match the migrations |
 | **Foreign keys** | TC-DB-003, TC-DB-008, TC-DB-009 | Integration and database | Invalid references and the deletion of a referenced user are rejected, and every connection enforces foreign keys |
+| **Authentication migration** | TC-DB-016 | Integration and database | The existing data is the same after upgrading and downgrading, and existing users have no credentials |
+| **Username restrictions** | TC-DB-017 to TC-DB-019 | Integration and database | Characters, length and uniqueness, also without the application. A NUL character cannot hide other text |
 | **Order number** | TC-DB-004 | Integration and database | A repeated `order_number` is rejected |
 | **Persistence** | TC-DB-005 | Integration and database | Saved data is available from a new connection |
 | **Audit timestamps** | TC-DB-010, TC-DB-011 | Integration and database | Conversion to UTC, and rejection of values without a time zone |
@@ -61,6 +63,13 @@ the main paths of the critical workflows, because they are slower and need more 
 | **Address normalization** | TC-003-05, TC-003-09, TC-003-13 to TC-003-16 | Unit, API | Approved street types only as the first word, repeated spaces, words that must not change, and preservation of the original address |
 | **Failed order creation** | TC-001-10 | Integration and database | NFR-004: nothing is saved when a step fails, and the next order can be created |
 | **Failed registration** | TC-018-13 | Integration and database | NFR-004: nothing is saved when a registration fails |
+| **Administrator commands** | TC-016-01 to TC-016-13 | Integration and database | Creation, password reset and the end of its sessions in one transaction, rejected data, and a password that is never visible |
+| **Sign-in and sessions** | TC-016-14 to TC-016-28 | API | Sign-in, cookie, the same response for every rejection, both time limits, sign-out, and changes in the account before or during the sign-in |
+| **Attempt limits** | TC-016-29 to TC-016-37 | Unit, API | Limits for each username and address, the wait, attempts at the same time, and the maximum capacity |
+| **Passwords** | TC-N001-01 to TC-N001-16 | Unit | scrypt parameters, damaged or oversized hashes, length, Unicode, the weak password list and patterns |
+| **Protection of secrets** | TC-N001-17 to TC-N001-19 | API, integration and database | Passwords and tokens are not in the responses, the log, the database file or its errors |
+| **Access without a session** | TC-N001-20, TC-N001-21 | API | Every endpoint that is not public returns 401. Malformed JSON returns 422, and nothing is saved |
+| **Request security** | TC-N001-22 to TC-N001-35 | API | Origin, host, other computers, proxy headers, response headers, HTTPS mode and its configuration |
 | **Web interface files** | TC-WEB-001 to TC-WEB-005 | API, static check of the files | The page and every file that it uses are served with the right type, files outside `app/static/` are not, the code has no external addresses or HTML insertion, and the API routes are preserved |
 
 The database and API tests apply the migrations to their own temporary SQLite file inside `tests/`,
@@ -75,7 +84,8 @@ Execution status ([local and GitHub-hosted results](#continuous-integration) are
 | Issue #32: service order creation and lookup | Passed | Passed for the pull request (run 50566343602) and for `main` (run 50566591686), with 185 tests |
 | Issue #34: web interface files | Passed | Passed for the pull request (run 50570988841) and for `main` (run 50571228975), with 212 tests |
 | Issue #36: end-to-end tests | Passed, with 36 tests | The 212 tests in `tests/` passed for the pull request (run 51239132173) and for `main` (run 51239645158). The workflow did not include the end-to-end tests yet |
-| Issue #38: end-to-end tests in GitHub Actions | Passed, with 212 and 36 tests | Pending until the change is pushed in a pull request |
+| Issue #38: end-to-end tests in GitHub Actions | Passed, with 212 and 36 tests | Passed for the pull request (run 51243191737) and for `main` (run 51246051554), with 212 and 36 tests. The [failure reporting](#failure-reporting-check) was also checked |
+| Issue #41: authentication and sessions | Passed, with 398 and 68 tests | Pending until the change is pushed in a pull request |
 
 ### Service order coverage
 
@@ -86,22 +96,54 @@ Passing these tests does not mean that the customer has approved the criteria. T
 |---|---|---|
 | AC-001-1 | Partial. The priority and service details are covered, but scheduling information is not accepted yet | TC-001-01 |
 | AC-001-2 | Covered through the API | TC-001-01, TC-001-07 |
-| AC-001-3 | Not covered. There is no authentication yet | None |
+| AC-001-3 | Partial. Without a session, or with another role, it is not possible to create orders. There are no permissions by role yet | TC-016-25, TC-N001-20 |
 | AC-002-1 to AC-002-3 | Covered with the internal rules in DEC-008 | TC-002-01 to TC-002-06 |
 | AC-003-4 | Partial. Only the normalization is covered, not the comparison between orders | TC-003-05 |
 | AC-003-5 | Covered | TC-003-09 |
 | AC-004-1, AC-004-2 | Covered | TC-001-01, TC-004-01 to TC-004-04 |
 | AC-004-3 | Covered with the internal format in DEC-008 | TC-004-01 |
 | AC-007-1, AC-007-2 | Partial. The API and the web interface list every order, but there is no assignment or status change | TC-001-06 and [end-to-end tests](#web-interface-validation) |
-| AC-007-3 | Not covered. There is no authentication yet | None |
+| AC-007-3 | Covered, because only administrators can sign in. It must be checked again when technicians have access | TC-016-16, TC-016-25 |
+
+### Authentication coverage
+
+Only administrators can sign in for now ([DEC-011](decisions.md#dec-011-authentication-and-sessions)). As with
+the orders, passing these tests does not mean that the customer has approved the criteria.
+
+| Criterion | State | Test cases |
+|---|---|---|
+| AC-016-1 | Partial. Only for administrators | TC-016-14, TC-E2E-23 |
+| AC-016-2, AC-016-9 | Covered | TC-016-16, TC-E2E-25 |
+| AC-016-3 | Covered | TC-016-22, TC-E2E-28 |
+| AC-016-4 | Covered. The test includes every endpoint, also future ones | TC-N001-20 |
+| AC-016-5, AC-016-6, AC-016-8 | Not covered. They need the permission matrix (OQ-06) and account management | None |
+| AC-016-7, BR-030 | Covered. The test changes the account in the database, because the application cannot | TC-016-16, TC-016-25, TC-016-27 |
+| AC-N001-1 | Covered | TC-016-01, TC-N001-18 |
+| AC-N001-2 | Not automated. Checked in the review of each change | None |
+| AC-N001-3 | Partial. Without a session it is covered, but there are no permissions by role | TC-N001-20 |
+| AC-N001-4 | Covered | TC-016-22, TC-016-25 |
+
+**Browser history and cache.** The evidence is not the same for each situation:
+
+| Situation | Evidence | Test case |
+|---|---|---|
+| Back and forward inside the application, after signing out | **Verified in real Chromium navigation** | TC-E2E-38 |
+| Back from another page after the session ended, when the browser loads the page again | **Verified in real Chromium navigation** | TC-E2E-39 |
+| Back to a page that the browser kept complete in memory (*back/forward cache*) | **Only simulated.** Playwright disables this cache, so the test sends the events `pagehide` and `pageshow`. It shows that the page reacts to them, not that a browser behaves in that way | TC-E2E-40 |
+| Any of these in Firefox, Safari or a mobile browser | **Not verified** | None |
+
+A separate trial tried to enable that cache in Chromium. The browser loaded the page again instead of using
+it, so the trial did not verify it either. To check it manually, use a normal browser: sign in, open another
+site in the same tab, sign out from another tab, and go back. The sign-in form must appear without any data.
 
 ### Web interface validation
 
 The [end-to-end tests](../README.md#run-the-end-to-end-tests) in `e2e/` use the interface in Chromium with
-Playwright ([DEC-009](decisions.md#dec-009-end-to-end-testing-approach)). They are 36 tests, separate from
-those in `tests/`: 17 use the browser, and 19 check the test environment.
+Playwright ([DEC-009](decisions.md#dec-009-end-to-end-testing-approach)). They are 68 tests, separate from
+those in `tests/`: 49 use the browser, and 19 check the test environment. In 19 of the 49, a response or an
+event is simulated or delayed.
 
-**With the real server and database** (`test_customers.py` and `test_orders.py`):
+**With the real server and database** (`test_customers.py`, `test_orders.py` and `test_authentication.py`):
 
 | Test case | Scenario |
 |---|---|
@@ -116,15 +158,31 @@ those in `tests/`: 17 use the browser, and 19 check the test environment.
 | TC-E2E-12 | The server is stopped. The errors are explained and the values are kept |
 | TC-E2E-14 | Registration with the keyboard, closing with Escape and return of the focus |
 | TC-E2E-15 | Creation of an order at 375 pixels wide, without horizontal scrolling |
+| TC-E2E-23 | Sign-in. The data is only requested afterwards |
+| TC-E2E-24 | The browser storage has no password, token or data, and scripts cannot read the cookie |
+| TC-E2E-25 to TC-E2E-27 | Rejected credentials, mandatory fields and too many attempts |
+| TC-E2E-28 | Sign-out ends the session in the server, and removes the data |
+| TC-E2E-29 to TC-E2E-31 | The session ends during a search, during a registration, and without any action. The clock of the page is moved forward in the last one |
+| TC-E2E-34 | Signing out or in affects the other tabs |
+| TC-E2E-38, TC-E2E-39 | [Browser history](#authentication-coverage) after the session ended |
+| TC-E2E-41 | Sign-in and sign-out with the keyboard |
+| TC-E2E-42 | Five screen sizes, from 320 to 1280 pixels wide, without horizontal scrolling |
 
-**With simulated or delayed responses** (`test_simulated_responses.py`, marked as `simulated`). They check
-the reaction of the interface, not that the server responds in that way:
+**With simulated or delayed responses or events** (`test_simulated_responses.py`, marked as `simulated`). They
+check the reaction of the interface, not that the server or the browser behave in that way:
 
 | Test case | Scenario | What is simulated |
 |---|---|---|
 | TC-E2E-05 | An old search does not replace a newer one | The old response, which is also delayed |
 | TC-E2E-11 | Responses 422 and 500: message, values kept and a single request | The response to the registration |
 | TC-E2E-13 | A repeated submission creates one record | Only the delay. The real server saves the record |
+| TC-E2E-32, TC-E2E-33 | The session cannot be checked, at its end or when the page is opened | The failure of the request |
+| TC-E2E-35 | A failed sign-out keeps every tab locked, also after reloading | The failure of the request |
+| TC-E2E-36 | The data is removed before the server confirms the sign-out | Only the delay |
+| TC-E2E-37 | A list, a detail and a registration that arrive after signing out are not shown | The failed sign-out, and the delay of the real responses |
+| TC-E2E-40 | A page kept by the browser has no data, and is loaded again | The two events of the browser |
+| TC-E2E-43 | A long name of a user, or one with HTML, is shown as text | The session |
+| TC-E2E-44 | A sign-in that is accepted after signing out in another tab does not cancel it, or show the data | The delay of the sign-in, and the failed sign-out in one of its two cases |
 
 **Test environment** (`test_environment.py`, without a browser). A disposable file takes the place of the
 development database:
@@ -150,6 +208,9 @@ and details, mandatory fields, persistence after reloading, and the responsive l
 These scenarios still need manual verification:
 
 - Other browsers, such as Firefox and Safari, and real mobile devices.
+- A page kept in the back/forward cache of a real browser.
+- Sign-in with a real password manager.
+- HTTPS mode with a real certificate.
 - A screen reader, high contrast and 200% zoom.
 - Long lists and very long texts.
 
@@ -161,7 +222,8 @@ with one for the isolated database.
 
 This approach has limitations:
 
-- **No server or network:** Uvicorn, ports and real connections are not tested.
+- **No server or network:** Uvicorn, ports and real connections are not tested. The addresses of other
+  computers and the HTTPS mode are simulated.
 - **No startup or shutdown code:** `ASGITransport` does not run it. The application has none yet.
 - **Unexpected errors:** they are raised in the test, instead of being returned as a response with
   status 500.
@@ -216,7 +278,9 @@ depend on them are preliminary.
 
 - Automated tests never use the development or demonstration databases.
 - All test data is fictional. Real customer data and production credentials are never used (NFR-006).
-- Test accounts cover the three preliminary roles and a deactivated account.
+- Test accounts cover the three preliminary roles and a deactivated account. For now, they cover an
+  administrator, a technician and a deactivated account.
+- Test passwords are random in each run, and are not saved in the repository.
 - If PostgreSQL is adopted later, the integration and database tests must also run against it, because
   its behavior differs from SQLite.
 
@@ -264,9 +328,23 @@ A job fails if the dependencies or the browser cannot be installed, if the depen
 or if any of its tests fails.
 
 When end-to-end tests fail, their screenshots and traces are uploaded as an artifact for seven days. Only the
-17 tests that use the browser produce them, so a failure in the other 19 shows a warning instead. The
+49 tests that use the browser produce them, so a failure in the other 19 shows a warning instead. The
 artifact can be missing or incomplete after a time limit, and is not uploaded if the run is canceled. The
 [README](../README.md#continuous-integration) explains how to use it.
+
+The traces can include the password and the session of a test account. Both are random, and only exist in the
+temporary database of that test.
+
+#### Failure reporting check
+
+For Issue #38, a temporary branch included a test that failed on purpose (run 51244292878). Its pull request
+was closed without merging:
+
+| Check | Result |
+|---|---|
+| **Python tests** | Passed, with 212 tests |
+| **End-to-end tests** | Failed as expected: 1 failed and 36 passed |
+| **Artifact** | `e2e-failures-1`, created on 2026-12-23 and kept for seven days |
 
 Local and GitHub-hosted results are different evidence:
 

@@ -61,3 +61,16 @@ export function saveErrorMessage(error, notFoundMessage) {
     : "No se recibió una respuesta válida del servidor.";
   return `${reason} Revise la lista antes de intentarlo de nuevo, porque el registro pudo haberse guardado.`;
 }
+
+/** Explain why the user could not sign in, without revealing whether the username exists. */
+export function signInErrorMessage(error) {
+  if (error.status === 401) {
+    return "El usuario o la contraseña no son correctos.";
+  }
+  if (error.status === 429) {
+    const minutes = Math.ceil((error.retryAfter ?? 60) / 60);
+    const wait = minutes === 1 ? "1 minuto" : `${minutes} minutos`;
+    return `Demasiados intentos. Espere ${wait} antes de intentarlo de nuevo.`;
+  }
+  return loadErrorMessage(error, "No se encontró el servicio de sesiones.");
+}

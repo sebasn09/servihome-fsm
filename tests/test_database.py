@@ -8,14 +8,24 @@ from typing import Any
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import CheckConstraint, Engine, inspect, select, text
+from sqlalchemy import CheckConstraint, Engine, MetaData, inspect, select, text
 from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.orm import Session
 
 from app.core.database import DEVELOPMENT_DATABASE, create_database_engine, sqlite_url
-from app.models import Base, Customer, OrderHistory, ServiceOrder, User
+from app.models import (
+    Base,
+    Customer,
+    OrderHistory,
+    ServiceOrder,
+    User,
+    UserCredential,
+    UserSession,
+)
 
-TABLES = {"customers", "users", "service_orders", "order_history"}
+INITIAL_REVISION = "36ea922a0e71"
+INITIAL_TABLES = {"customers", "users", "service_orders", "order_history"}
+TABLES = INITIAL_TABLES | {"user_credentials", "user_sessions"}
 MISSING_ID = 999
 
 
@@ -51,7 +61,7 @@ def table_names(engine: Engine) -> set[str]:
 def test_migration_creates_the_approved_tables(
     empty_engine: Engine, alembic_config: Config
 ) -> None:
-    """TC-DB-001 and TC-DB-002: an empty database is migrated and has the four approved tables."""
+    """TC-DB-001 and TC-DB-002: an empty database is migrated and has the approved tables."""
     assert table_names(empty_engine) == set()
 
     command.upgrade(alembic_config, "head")
@@ -233,4 +243,99 @@ def test_zero_or_negative_duration_is_rejected(engine: Engine, duration: int) ->
     with Session(engine) as session:
         session.add(make_order(customer=make_customer(), estimated_duration=duration))
         with pytest.raises(IntegrityError, match="ck_service_orders_estimated_duration_positive"):
+            session.commit()
+
+
+def make_credential(user: User, username: str) -> UserCredential:
+    return UserCredential(user=user, username=username, password_hash="test-hash")
+
+
+def read_tables(engine: Engine, names: set[str]) -> dict[str, list[Any]]:
+    """Every value of some tables, as they are in the database."""
+    metadata = MetaData()
+    metadata.reflect(engine, only=sorted(names))
+    with engine.connect() as connection:
+        return {
+            table.name: [tuple(row) for row in connection.execute(select(table).order_by(table.c.id))]
+            for table in metadata.sorted_tables
+        }
+
+
+def test_authentication_migration_preserves_data(
+    empty_engine: Engine, alembic_config: Config
+) -> None:
+    """TC-DB-016: existing records do not change, and existing users do not get credentials."""
+    command.upgrade(alembic_config, INITIAL_REVISION)
+    with Session(empty_engine) as session, session.begin():
+        order = make_order(customer=make_customer(), technician=make_user())
+        session.add(OrderHistory(service_order=order, user=order.technician, action="test"))
+        session.add(make_user(name="Another Fictional User", is_active=False))
+    before = read_tables(empty_engine, INITIAL_TABLES)
+    assert {name: len(rows) for name, rows in before.items()} == {
+        "customers": 1,
+        "users": 2,
+        "service_orders": 1,
+        "order_history": 1,
+    }
+
+    command.upgrade(alembic_config, "head")
+
+    assert read_tables(empty_engine, INITIAL_TABLES) == before
+    with Session(empty_engine) as session, session.begin():
+        assert session.scalars(select(UserCredential)).all() == []
+        assert session.scalars(select(UserSession)).all() == []
+        session.add(make_credential(session.get_one(User, 1), "test-user"))
+
+    command.downgrade(alembic_config, INITIAL_REVISION)
+
+    assert table_names(empty_engine) == INITIAL_TABLES
+    assert read_tables(empty_engine, INITIAL_TABLES) == before
+
+
+@pytest.mark.parametrize("username", ["abc", "a" * 50, "test.user_1-x"])
+def test_valid_username_is_accepted(engine: Engine, username: str) -> None:
+    """TC-DB-017: the database accepts usernames with the approved characters and length."""
+    with Session(engine) as session:
+        session.add(make_credential(make_user(), username))
+        session.commit()
+
+
+@pytest.mark.parametrize(
+    ("username", "constraint"),
+    [
+        pytest.param("ab", "username_length", id="short"),
+        pytest.param("a" * 51, "username_length", id="long"),
+        pytest.param("Test-user", "username_characters", id="uppercase"),
+        pytest.param("ñandú", "username_characters", id="accents"),
+        pytest.param("test user", "username_characters", id="space"),
+        pytest.param("test@user", "username_characters", id="symbol"),
+        pytest.param("test^user", "username_characters", id="caret"),
+        pytest.param("test-user\0", "username_without_nul", id="nul"),
+        pytest.param("test-user\0Ñ" + "x" * 50, "username_without_nul", id="text-after-nul"),
+    ],
+)
+def test_invalid_username_is_rejected(engine: Engine, username: str, constraint: str) -> None:
+    """TC-DB-018: the database rejects other usernames, without depending on the application."""
+    with Session(engine) as session:
+        session.add(make_credential(make_user(), username))
+        with pytest.raises(IntegrityError, match=f"ck_user_credentials_{constraint}"):
+            session.commit()
+
+
+def test_usernames_and_tokens_are_unique(engine: Engine) -> None:
+    """TC-DB-019: two users cannot share a username, and two sessions cannot share a token."""
+    now = datetime.now(UTC)
+    with Session(engine) as session:
+        user = make_user()
+        session.add(make_credential(user, "test-user"))
+        session.add(UserSession(user=user, token_hash="test", last_activity_at=now, expires_at=now))
+        session.commit()
+
+        session.add(make_credential(make_user(), "test-user"))
+        with pytest.raises(IntegrityError, match="UNIQUE.*user_credentials.username"):
+            session.commit()
+        session.rollback()
+
+        session.add(UserSession(user=user, token_hash="test", last_activity_at=now, expires_at=now))
+        with pytest.raises(IntegrityError, match="UNIQUE.*user_sessions.token_hash"):
             session.commit()

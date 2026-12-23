@@ -1,12 +1,10 @@
-/** Registration form: validation, a single pending request and error messages. */
-
-import { saveErrorMessage } from "./text.js";
+/** Form that sends a request: validation, a single pending request and error messages. */
 
 const REQUIRED = "Este campo es obligatorio.";
 const INVALID = "Revise este valor.";
 const REQUIRED_ERRORS = new Set(["missing", "string_too_short", "value_error"]);
 
-export class RegistrationForm {
+export class RequestForm {
   #pending = false;
 
   /**
@@ -15,12 +13,12 @@ export class RegistrationForm {
    * @param {(values: object) => Promise<object>} options.send
    * @param {(record: object) => void} options.onSaved
    * @param {(error: Error) => void} options.onFailed
-   * @param {string} options.notFoundMessage
+   * @param {(error: Error) => string} options.errorMessage
    * @param {(values: object) => object} [options.prepare] Converts the values. A value that is not
    *   valid becomes null.
    */
-  constructor(form, { send, onSaved, onFailed, notFoundMessage, prepare = (values) => values }) {
-    Object.assign(this, { form, send, onSaved, onFailed, notFoundMessage, prepare });
+  constructor(form, { send, onSaved, onFailed, errorMessage, prepare = (values) => values }) {
+    Object.assign(this, { form, send, onSaved, onFailed, errorMessage, prepare });
     this.fieldset = form.querySelector("fieldset");
     this.controls = [...this.fieldset.elements].filter((control) => control.name);
     this.error = form.querySelector("[data-form-error]");
@@ -80,7 +78,7 @@ export class RegistrationForm {
   #setPending(pending) {
     this.#pending = pending;
     this.fieldset.disabled = pending;
-    for (const button of this.form.querySelectorAll(".panel-actions button")) {
+    for (const button of this.form.querySelectorAll("button")) {
       button.disabled = pending;
     }
     this.submitButton.textContent = pending
@@ -115,12 +113,12 @@ export class RegistrationForm {
   }
 
   #showRejection(error) {
-    for (const { field, type } of error.fields) {
+    for (const { field, type } of error.fields ?? []) {
       const control = this.controls.find((item) => item.name === field);
       if (control) {
         this.#markInvalid(control, REQUIRED_ERRORS.has(type) ? REQUIRED : INVALID);
       }
     }
-    this.#showErrors(saveErrorMessage(error, this.notFoundMessage));
+    this.#showErrors(this.errorMessage(error));
   }
 }
