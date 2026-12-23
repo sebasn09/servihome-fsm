@@ -1,9 +1,10 @@
 # Test Strategy
 
-**Status:** Preliminary strategy for the initial MVP. The [implemented tests](#implemented-tests) cover
-the health check, the database foundation, customer registration and lookup (FR-018), [part of the service
-order requirements](#service-order-coverage), [authentication for administrators](#authentication-coverage),
-and the [web interface](#web-interface-validation). No other requirement is covered yet.
+**Status:** Preliminary strategy for the initial MVP. The [implemented tests](#implemented-tests) cover the
+health check, the database foundation, customer registration and lookup (FR-018), [part of the service order
+requirements](#service-order-coverage), [authentication and permissions for the administrative
+roles](#authentication-coverage), and the [web interface](#web-interface-validation). No other requirement is
+covered yet.
 
 ## Objectives
 
@@ -65,6 +66,9 @@ the main paths of the critical workflows, because they are slower and need more 
 | **Failed registration** | TC-018-13 | Integration and database | NFR-004: nothing is saved when a registration fails |
 | **Administrator commands** | TC-016-01 to TC-016-13 | Integration and database | Creation, password reset and the end of its sessions in one transaction, rejected data, and a password that is never visible |
 | **Sign-in and sessions** | TC-016-14 to TC-016-28 | API | Sign-in, cookie, the same response for every rejection, both time limits, sign-out, and changes in the account before or during the sign-in |
+| **Permissions of each role** | TC-011-01 to TC-011-08 | API | The approved matrix in the six operations with data. Every operation has a permission and really enforces it, and one that is not declared is rejected. Rejections reveal and save nothing |
+| **Operators and role changes** | TC-016-38 to TC-016-43 | API | Sign-in and work of an operator, other roles, and role changes before, during and after the sign-in |
+| **Operator commands** | TC-016-44 to TC-016-48 | Integration and database | Creation, rejected data, and a reset that does not change the state or the role |
 | **Attempt limits** | TC-016-29 to TC-016-37 | Unit, API | Limits for each username and address, the wait, attempts at the same time, and the maximum capacity |
 | **Passwords** | TC-N001-01 to TC-N001-16 | Unit | scrypt parameters, damaged or oversized hashes, length, Unicode, the weak password list and patterns |
 | **Protection of secrets** | TC-N001-17 to TC-N001-19 | API, integration and database | Passwords and tokens are not in the responses, the log, the database file or its errors |
@@ -85,7 +89,15 @@ Execution status ([local and GitHub-hosted results](#continuous-integration) are
 | Issue #34: web interface files | Passed | Passed for the pull request (run 50570988841) and for `main` (run 50571228975), with 212 tests |
 | Issue #36: end-to-end tests | Passed, with 36 tests | The 212 tests in `tests/` passed for the pull request (run 51239132173) and for `main` (run 51239645158). The workflow did not include the end-to-end tests yet |
 | Issue #38: end-to-end tests in GitHub Actions | Passed, with 212 and 36 tests | Passed for the pull request (run 51243191737) and for `main` (run 51246051554), with 212 and 36 tests. The [failure reporting](#failure-reporting-check) was also checked |
-| Issue #41: authentication and sessions | Passed, with 398 and 68 tests | Pending until the change is pushed in a pull request |
+| Issue #41: authentication and sessions | Passed, with 398 and 68 tests | Passed for the pull request (run 51268314530) and for `main` (run 51268948520), with 398 and 68 tests |
+| Issue #43: role-based authorization | Passed, with 474 and 78 tests | Pending until the change is pushed in a pull request |
+
+The Lead Engineer also confirmed these manual checks of Issue #41, with the development database:
+
+- It was backed up and migrated, and its two customers and three service orders were preserved.
+- The first administrator was created, and could sign in.
+- Signing out was synchronized between browser tabs.
+- `GET /customers` without a session returned 401.
 
 ### Service order coverage
 
@@ -96,32 +108,56 @@ Passing these tests does not mean that the customer has approved the criteria. T
 |---|---|---|
 | AC-001-1 | Partial. The priority and service details are covered, but scheduling information is not accepted yet | TC-001-01 |
 | AC-001-2 | Covered through the API | TC-001-01, TC-001-07 |
-| AC-001-3 | Partial. Without a session, or with another role, it is not possible to create orders. There are no permissions by role yet | TC-016-25, TC-N001-20 |
+| AC-001-3 | Covered. Without a session, or with another role, it is not possible to create orders | TC-011-05, TC-011-07, TC-016-25, TC-N001-20 |
 | AC-002-1 to AC-002-3 | Covered with the internal rules in DEC-008 | TC-002-01 to TC-002-06 |
 | AC-003-4 | Partial. Only the normalization is covered, not the comparison between orders | TC-003-05 |
 | AC-003-5 | Covered | TC-003-09 |
 | AC-004-1, AC-004-2 | Covered | TC-001-01, TC-004-01 to TC-004-04 |
 | AC-004-3 | Covered with the internal format in DEC-008 | TC-004-01 |
 | AC-007-1, AC-007-2 | Partial. The API and the web interface list every order, but there is no assignment or status change | TC-001-06 and [end-to-end tests](#web-interface-validation) |
-| AC-007-3 | Covered, because only administrators can sign in. It must be checked again when technicians have access | TC-016-16, TC-016-25 |
+| AC-007-3 | Covered, because technicians cannot sign in. It must be checked again when technicians have access | TC-016-39, TC-E2E-46 |
 
 ### Authentication coverage
 
-Only administrators can sign in for now ([DEC-011](decisions.md#dec-011-authentication-and-sessions)). As with
-the orders, passing these tests does not mean that the customer has approved the criteria.
+Only administrators and administrative operators can sign in for now
+([DEC-012](decisions.md#dec-012-role-based-authorization)). As with the orders, passing these tests does not
+mean that the customer has approved the criteria.
 
 | Criterion | State | Test cases |
 |---|---|---|
-| AC-016-1 | Partial. Only for administrators | TC-016-14, TC-E2E-23 |
+| AC-011-1 | Partial. The role decides the access, but technicians have none yet | TC-011-05 |
+| AC-011-2 | Not covered. Technicians have no access to their orders yet | None |
+| AC-011-3 | Covered for the six current operations | TC-011-02 to TC-011-07 |
+| AC-011-4 | Partial. The six current operations follow DEC-012. The final matrix is pending (OQ-06) | TC-011-05, TC-011-06 |
+| AC-016-1 | Partial. Only for administrators and administrative operators | TC-016-14, TC-016-38, TC-E2E-23, TC-E2E-45 |
 | AC-016-2, AC-016-9 | Covered | TC-016-16, TC-E2E-25 |
 | AC-016-3 | Covered | TC-016-22, TC-E2E-28 |
 | AC-016-4 | Covered. The test includes every endpoint, also future ones | TC-N001-20 |
-| AC-016-5, AC-016-6, AC-016-8 | Not covered. They need the permission matrix (OQ-06) and account management | None |
+| AC-016-5, AC-016-6 | Not covered. They need account management | None |
+| AC-016-8 | Partial. Only for the administrative roles | TC-011-05, TC-E2E-45 |
 | AC-016-7, BR-030 | Covered. The test changes the account in the database, because the application cannot | TC-016-16, TC-016-25, TC-016-27 |
 | AC-N001-1 | Covered | TC-016-01, TC-N001-18 |
 | AC-N001-2 | Not automated. Checked in the review of each change | None |
-| AC-N001-3 | Partial. Without a session it is covered, but there are no permissions by role | TC-N001-20 |
+| AC-N001-3 | Covered for the current operations | TC-N001-20, TC-011-02, TC-011-07 |
 | AC-N001-4 | Covered | TC-016-22, TC-016-25 |
+
+**Technicians: 401 and 403.** Both results are correct, but they come from different situations:
+
+| Situation | Result | Test cases |
+|---|---|---|
+| Real application: a technician signs in, or uses a session saved directly in the database | 401 | TC-016-39, TC-011-08, TC-E2E-46 |
+| Synthetic user, who replaces the check of the session only inside a test | 403 | TC-011-02, TC-011-05, TC-011-07 |
+
+The 403 shows that the permissions would reject a technician even if the session did not. It does not mean that
+technicians can sign in.
+
+**Real and synthetic situations of an operator.** Both administrative roles have every permission, so an
+operator cannot get a 403 in normal use:
+
+| Situation | Evidence | Test cases |
+|---|---|---|
+| An operator signs in with a password, works with customers and orders, and signs out | **Available workflow**, with nothing simulated | TC-E2E-45 |
+| An operator without one of the permissions | **Synthetic.** The test removes the permission from its own server, which then really answers 403 | TC-E2E-47 to TC-E2E-50, TC-E2E-52 |
 
 **Browser history and cache.** The evidence is not the same for each situation:
 
@@ -139,11 +175,12 @@ site in the same tab, sign out from another tab, and go back. The sign-in form m
 ### Web interface validation
 
 The [end-to-end tests](../README.md#run-the-end-to-end-tests) in `e2e/` use the interface in Chromium with
-Playwright ([DEC-009](decisions.md#dec-009-end-to-end-testing-approach)). They are 68 tests, separate from
-those in `tests/`: 49 use the browser, and 19 check the test environment. In 19 of the 49, a response or an
+Playwright ([DEC-009](decisions.md#dec-009-end-to-end-testing-approach)). They are 78 tests, separate from
+those in `tests/`: 59 use the browser, and 19 check the test environment. In 21 of the 59, a response or an
 event is simulated or delayed.
 
-**With the real server and database** (`test_customers.py`, `test_orders.py` and `test_authentication.py`):
+**With the real server and database** (`test_customers.py`, `test_orders.py`, `test_authentication.py` and
+`test_authorization.py`):
 
 | Test case | Scenario |
 |---|---|
@@ -167,6 +204,11 @@ event is simulated or delayed.
 | TC-E2E-38, TC-E2E-39 | [Browser history](#authentication-coverage) after the session ended |
 | TC-E2E-41 | Sign-in and sign-out with the keyboard |
 | TC-E2E-42 | Five screen sizes, from 320 to 1280 pixels wide, without horizontal scrolling |
+| TC-E2E-45 | Complete work of an administrative operator: sign-in, registration, search and details of customers, creation and details of an order, and sign-out |
+| TC-E2E-46 | An operator becomes a technician: the session ends, and signing in again is rejected. The test changes the role in its own database |
+| TC-E2E-47 | [Synthetic](#authentication-coverage) rejection of a list and a detail. The session continues |
+| TC-E2E-48, TC-E2E-49 | [Synthetic](#authentication-coverage) rejection of a customer and an order. Nothing is saved, the values are kept, and they can be sent again |
+| TC-E2E-50 | After a [synthetic](#authentication-coverage) 403, the other tabs continue. A later 401 or sign-out ends all of them |
 
 **With simulated or delayed responses or events** (`test_simulated_responses.py`, marked as `simulated`). They
 check the reaction of the interface, not that the server or the browser behave in that way:
@@ -183,6 +225,8 @@ check the reaction of the interface, not that the server or the browser behave i
 | TC-E2E-40 | A page kept by the browser has no data, and is loaded again | The two events of the browser |
 | TC-E2E-43 | A long name of a user, or one with HTML, is shown as text | The session |
 | TC-E2E-44 | A sign-in that is accepted after signing out in another tab does not cancel it, or show the data | The delay of the sign-in, and the failed sign-out in one of its two cases |
+| TC-E2E-51 | A 403 when signing in or checking the session is not explained as a missing permission | The response |
+| TC-E2E-52 | A 403 that arrives after signing out does not change the locked page | The failed sign-out, and the delay. The 403 comes from the server, with a [synthetic](#authentication-coverage) situation |
 
 **Test environment** (`test_environment.py`, without a browser). A disposable file takes the place of the
 development database:
@@ -195,7 +239,8 @@ development database:
 
 Every test with a browser also fails if the page has a script error or sends a request to another address.
 The tests wait for conditions, not for fixed times, and find the elements by their accessible role, label or
-text, which are the ones that assistive technologies use.
+text, which are the ones that assistive technologies use. Before using a delayed request, they wait until it was
+intercepted, with a time limit, because the page can show a change before sending it.
 
 Limitations:
 
@@ -278,8 +323,8 @@ depend on them are preliminary.
 
 - Automated tests never use the development or demonstration databases.
 - All test data is fictional. Real customer data and production credentials are never used (NFR-006).
-- Test accounts cover the three preliminary roles and a deactivated account. For now, they cover an
-  administrator, a technician and a deactivated account.
+- Test accounts cover the three preliminary roles and a deactivated account. Technician
+  accounts are only used to check that they are rejected.
 - Test passwords are random in each run, and are not saved in the repository.
 - If PostgreSQL is adopted later, the integration and database tests must also run against it, because
   its behavior differs from SQLite.
@@ -328,7 +373,7 @@ A job fails if the dependencies or the browser cannot be installed, if the depen
 or if any of its tests fails.
 
 When end-to-end tests fail, their screenshots and traces are uploaded as an artifact for seven days. Only the
-49 tests that use the browser produce them, so a failure in the other 19 shows a warning instead. The
+59 tests that use the browser produce them, so a failure in the other 19 shows a warning instead. The
 artifact can be missing or incomplete after a time limit, and is not uploaded if the run is canceled. The
 [README](../README.md#continuous-integration) explains how to use it.
 

@@ -5,7 +5,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.api.dependencies import SessionDependency, require_user
+from app.api.authorization import authorize
+from app.api.dependencies import SessionDependency
 from app.models import Customer
 from app.schemas.customer import CustomerCreate, CustomerRead
 from app.schemas.types import RecordId
@@ -14,8 +15,11 @@ from app.services import customers
 router = APIRouter(
     prefix="/customers",
     tags=["customers"],
-    dependencies=[Depends(require_user)],
-    responses={status.HTTP_401_UNAUTHORIZED: {"description": "Not authenticated"}},
+    dependencies=[Depends(authorize)],
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"description": "Not authenticated"},
+        status.HTTP_403_FORBIDDEN: {"description": "Not allowed"},
+    },
 )
 
 

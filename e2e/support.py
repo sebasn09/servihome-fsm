@@ -14,7 +14,7 @@ from threading import Thread
 
 import uvicorn
 from fastapi import FastAPI
-from playwright.sync_api import Locator, Page, Request, expect
+from playwright.sync_api import Locator, Page, Request, Route, expect
 from sqlalchemy import Engine, select, update
 from sqlalchemy.orm import Session
 
@@ -180,6 +180,19 @@ def end_sessions(server: LiveServer) -> None:
     """End every session in the server, as if 12 hours had passed."""
     with Session(server.engine) as session, session.begin():
         session.execute(update(UserSession).values(expires_at=utc_now() - timedelta(seconds=1)))
+
+
+def wait_for_request(page: Page, held: list[Route]) -> Route:
+    """Wait until a route handler keeps its first request in the list, and return it.
+
+    The page can show that it is working before it sends the request. The handler only runs while
+    Playwright processes events, so the condition is checked in short intervals, with a time limit.
+    """
+    deadline = time.monotonic() + TIMEOUT
+    while not held:
+        assert time.monotonic() < deadline, "The page did not send the expected request"
+        page.wait_for_timeout(20)
+    return held[0]
 
 
 def requested(web: WebInterface, *paths: str) -> list[str]:

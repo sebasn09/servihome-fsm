@@ -25,9 +25,10 @@ from support import (
     open_customer,
     read_storage,
     requested,
+    wait_for_request,
 )
 
-from app.services import auth
+from app.services import auth, permissions
 
 pytestmark = pytest.mark.simulated
 
@@ -80,13 +81,15 @@ def test_old_search_is_ignored(web: WebInterface, add_customer: Callable[..., st
     web.open("#clientes")
     search = web.page.get_by_role("searchbox")
 
-    with web.page.expect_request(old_search):
-        search.fill("ana")
+    search.fill("ana")
+    old_request = wait_for_request(web.page, delayed)
     search.fill("luis")
     expect(web.row("Luis Inventado")).to_be_visible()
     expect(web.row("Ana Ficticia")).to_have_count(0)
 
-    delayed[0].fulfill(json=[{"id": 1, "name": "Ana Ficticia", "phone": "000-0001", "email": None}])
+    old_request.fulfill(
+        json=[{"id": 1, "name": "Ana Ficticia", "phone": "000-0001", "email": None}]
+    )
     # A complete request after the old response gives the page time to process it.
     web.page.evaluate("fetch('/health').then((response) => response.json())")
     expect(web.row("Luis Inventado")).to_be_visible()
@@ -167,9 +170,10 @@ def test_repeated_submission(web: WebInterface, api: httpx.Client) -> None:
 
     expect(web.button("Registrando…")).to_be_disabled()
     expect(web.button("Cancelar")).to_be_disabled()
+    registration = wait_for_request(web.page, delayed)
     form.evaluate("(form) => form.requestSubmit()")
     # The request is only delayed: the real server receives it now.
-    delayed[0].continue_()
+    registration.continue_()
 
     expect(web.panel.get_by_role("status")).to_have_text("El cliente se registró correctamente.")
     expect(web.row("Ana Ficticia")).to_have_count(1)
@@ -260,7 +264,10 @@ def test_slow_sign_out(web: WebInterface, customer: None) -> None:
 
     expect(web.heading("Cerrando sesión…")).to_be_visible()
     expect_no_data(web.page)
-    delayed[0].continue_()
+    sign_out = wait_for_request(web.page, delayed)
+    # The server has not received the request yet.
+    expect_no_data(web.page)
+    sign_out.continue_()
     expect(web.page.get_by_role("status")).to_have_text(SIGNED_OUT)
 
 
@@ -399,3 +406,44 @@ def test_late_sign_in_after_signing_out(
         for tab in (guest, other):
             tab.page.reload()
     assert count_sessions(server) == (1 if fails else 0)
+
+
+def test_rejected_origin_is_not_a_permission(guest: WebInterface) -> None:
+    """TC-E2E-51: a 403 about the session itself is not explained as a missing permission."""
+    message = "Ocurrió un error inesperado en el servidor (código 403)."
+    guest.open()
+    guest.page.route("**/auth/login", lambda route: route.fulfill(status=403, json={}))
+    guest.sign_in("ana.ficticia", "x" * 20)
+    expect(guest.page.get_by_role("alert")).to_have_text(message)
+
+    guest.page.route("**/auth/session", lambda route: route.fulfill(status=403, json={}))
+    guest.page.reload()
+    expect(guest.heading("No se pudo comprobar la sesión")).to_be_visible()
+    expect(guest.page.get_by_role("alert")).to_have_text(message)
+
+
+def test_late_denial_after_signing_out(
+    web: WebInterface, customer: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TC-E2E-52: a 403 that arrives after signing out does not change the locked page.
+
+    The 403 is real, and only its delay and the failed sign-out are simulated.
+    """
+    web.page.add_init_script(HOLD_RESPONSES)
+    web.page.route("**/auth/logout", lambda route: route.abort())
+    web.open("#clientes")
+    expect(web.row(CUSTOMER)).to_be_visible()
+    monkeypatch.setitem(permissions.PERMISSIONS, "administrator", frozenset())
+    web.page.evaluate("window.holding = true")
+    with web.page.expect_response("**/customers/1") as response:
+        web.button(CUSTOMER).click()
+    assert response.value.status == 403
+    web.page.evaluate("window.arrived")
+
+    web.button("Cerrar sesión").click()
+    expect(web.heading("Sesión bloqueada")).to_be_visible()
+    web.page.evaluate("window.release()")
+    web.page.evaluate("fetch('/health').then((response) => response.json())")
+
+    expect(web.page.get_by_role("alert")).to_have_text(FAILED)
+    expect_no_data(web.page)

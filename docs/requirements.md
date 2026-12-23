@@ -328,14 +328,17 @@ Route optimization and travel time calculations are not included in the prelimin
 | Role | User | Preliminary access |
 |---|---|---|
 | Administrator | Carlos | Administrative permissions |
-| Administrative operator | Laura | Administrative permissions, initially equivalent to the Administrator's (pending customer approval) |
+| Administrative operator | Laura | Administrative permissions. The same as the Administrator's for customers and orders, but fewer for account management (BR-027, BR-028). Pending customer approval |
 | Field technician | Field technicians | Access to and updates of their own assigned orders only |
 
-The separate Administrator and Administrative operator roles are intentional, even if their
-permissions are initially equivalent.
+The separate Administrator and Administrative operator roles are intentional.
 
-Permission enforcement must not depend exclusively on the user interface. Permanent order deletion
-restrictions and the final permission matrix are TBD.
+The permissions of the six implemented operations with customers and orders are approved internally in
+[DEC-012](decisions.md#dec-012-role-based-authorization). The complete preliminary matrix is in
+[business-rules.md](business-rules.md#permission-matrix).
+
+Permission enforcement must not depend exclusively on the user interface. The final permission matrix is TBD
+(OQ-06).
 
 **Acceptance criteria:**
 
@@ -464,8 +467,9 @@ deactivate user accounts. Unauthenticated users cannot access protected function
 deactivated accounts cannot access the system.
 
 The authentication and account recovery mechanisms are defined internally in
-[DEC-011](decisions.md#dec-011-authentication-and-sessions), only for administrators. Detailed account
-management permissions are TBD.
+[DEC-011](decisions.md#dec-011-authentication-and-sessions) and
+[DEC-012](decisions.md#dec-012-role-based-authorization), only for administrators and administrative
+operators. Detailed account management permissions are TBD.
 
 **Acceptance criteria:**
 
@@ -534,8 +538,9 @@ TBD and will be defined in Issue #3.
 number are mandatory, and the email is optional. Names and phone numbers are not unique, and customers
 are never merged automatically.
 
-Editing and deleting customers are not included. Which roles can use this functionality depends on the
-final permission matrix (OQ-06).
+Editing and deleting customers are not included. Administrators and administrative operators can use this
+functionality, and field technicians cannot ([DEC-012](decisions.md#dec-012-role-based-authorization)). Customer
+approval is pending (OQ-06).
 
 **Acceptance criteria:**
 
@@ -703,8 +708,8 @@ Questions keep their original ID when their state changes:
 | State | Questions |
 |---|---|
 | **Resolved** | OQ-23, OQ-24 |
-| **Partially resolved** | OQ-01, OQ-03, OQ-10, OQ-11, OQ-19, OQ-20, OQ-21, OQ-22, OQ-25, OQ-29 |
-| **Open** | OQ-02, OQ-04 to OQ-09, OQ-12 to OQ-18, OQ-26 to OQ-28, OQ-30 to OQ-34 |
+| **Partially resolved** | OQ-01, OQ-03, OQ-06, OQ-10, OQ-11, OQ-19, OQ-20, OQ-21, OQ-22, OQ-25, OQ-29 |
+| **Open** | OQ-02, OQ-04, OQ-05, OQ-07 to OQ-09, OQ-12 to OQ-18, OQ-26 to OQ-28, OQ-30 to OQ-34 |
 
 ### Pending definition or approval
 
@@ -713,7 +718,6 @@ Questions keep their original ID when their state changes:
 | OQ-02 | Does the customer approve the detailed duplicate detection rules? | FR-003 | TBD |
 | OQ-04 | Which status transitions are allowed, and how does rescheduling work? To be addressed in Issue #3. | FR-005, FR-006, FR-017 | TBD |
 | OQ-05 | Should a scheduling conflict prevent the assignment or allow an authorized override? If so, who can authorize it? | FR-010, FR-017 | TBD |
-| OQ-06 | What is the final permission matrix, including equivalent permissions for Carlos and Laura and restrictions on permanent deletion? | FR-011, FR-016, FR-017 | TBD |
 | OQ-07 | Is at least one photograph mandatory? What are the exceptions, supported formats and storage limits? | FR-014 | TBD |
 | OQ-08 | Does the customer approve the on-screen signature and exception handling? Do any legal requirements apply? | FR-015 | TBD |
 | OQ-09 | Is a mobile-responsive web interface approved, and are native applications confirmed as excluded? | FR-008 | TBD |
@@ -754,6 +758,7 @@ Questions keep their original ID when their state changes:
 |---|---|---|---|---|
 | OQ-01 | Which fields are mandatory, and what makes each one invalid? | The fields and their validation are defined for the initial increment in [DEC-008](decisions.md#dec-008-service-order-creation). | Customer approval. | FR-002 |
 | OQ-03 | What is the final service order identifier format? | `SRV-00001`, with a minimum of five digits (DEC-008). | Customer approval. | FR-004 |
+| OQ-06 | What is the final permission matrix, including equivalent permissions for Carlos and Laura and restrictions on permanent deletion? | The permissions of the six implemented operations are approved in [DEC-012](decisions.md#dec-012-role-based-authorization). Technicians have none until their access can be limited to their own orders. | Customer approval. The actions that are TBD in the [preliminary matrix](business-rules.md#permission-matrix), and account management (BQ-09, BQ-10). | FR-011, FR-016, FR-017 |
 | OQ-10 | Which address variations must be recognized besides Calle and Carrera? How are different units at the same address, such as apartments, treated? | The initial increment only normalizes repeated spaces, and Calle, Cll, Carrera and Cr when they are the first word of the address. The address complement is a separate field (DEC-008). | Other street types and abbreviations, such as Cra or Kr. Street types after the first word. Normalization of the municipality and complement. | FR-003 |
 | OQ-11 | What are the valid service categories and order priorities? | Five categories and four priorities are approved internally (DEC-008). | Customer approval. | FR-001, FR-003 |
 | OQ-19 | The seven statuses are attributed to discovery, but the project overview does not record them. | The statuses come from the original customer conversation. | Traceability gap: the project overview does not contain the complete status list. | FR-006 |
@@ -761,7 +766,7 @@ Questions keep their original ID when their state changes:
 | OQ-21 | Three roles are proposed, but two may have the same permissions. The 8 technicians and Laura account for 9 of the 12 employees. | Separate roles for Carlos and Laura are intentional, even with potentially equivalent permissions. | Final permissions (OQ-06) and access for other employees. | FR-011 |
 | OQ-22 | The administrative portal is an internal proposal, but it addresses two high customer priorities. | The classification as an internal solution proposal is correct. | Customer approval of the portal. | FR-007 |
 | OQ-25 | Customers frequently call to request updates, but no requirement gives them status information. | Customer-facing status tracking is a candidate for Phase 2. | Customer confirmation. | FR-006, FR-007 |
-| OQ-29 | Which authentication and account recovery mechanisms will be used? How is the first administrative account created? | Username, password and sessions stored in the database. The first administrator and the recovery of a password use local commands ([DEC-011](decisions.md#dec-011-authentication-and-sessions)). | Customer approval. Access and account recovery for the other roles. | FR-016 |
+| OQ-29 | Which authentication and account recovery mechanisms will be used? How is the first administrative account created? | Username, password and sessions stored in the database. The first administrator, the operators and the recovery of a password use local commands ([DEC-011](decisions.md#dec-011-authentication-and-sessions), [DEC-012](decisions.md#dec-012-role-based-authorization)). | Customer approval. Access and account recovery for technicians. | FR-016 |
 
 ### Resolved questions
 

@@ -1,6 +1,7 @@
-"""Local commands for administrator accounts.
+"""Local commands for the accounts of administrators and administrative operators.
 
     python -m app.cli create-admin
+    python -m app.cli create-operator
     python -m app.cli reset-password
 """
 
@@ -25,27 +26,34 @@ class InputError(Exception):
 def main(
     arguments: Sequence[str] | None = None, open_session: Callable[[], Session] = SessionLocal
 ) -> int:
-    parser = argparse.ArgumentParser(prog="python -m app.cli", description="Administrator accounts")
+    parser = argparse.ArgumentParser(prog="python -m app.cli", description="Administrative accounts")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("create-admin", help="create an administrator")
-    commands.add_parser("reset-password", help="change a password and end the open sessions")
+    commands.add_parser("create-operator", help="create an administrative operator")
+    commands.add_parser(
+        "reset-password",
+        help="change a password and end the open sessions, without deactivating the account",
+    )
     command = parser.parse_args(arguments).command
 
     try:
         _require_terminal()
-        if command == "create-admin":
-            name = input("Name: ")
-            username = input("Username: ")
-            password = _read_new_password()
-            with open_session() as session:
-                auth.create_administrator(session, name=name, username=username, password=password)
-            print("The administrator was created.")
-        else:
+        if command == "reset-password":
             username = input("Username: ")
             password = _read_new_password()
             with open_session() as session:
                 auth.reset_password(session, username=username, password=password)
             print("The password was changed, and the open sessions were ended.")
+            print("This does not deactivate the account.")
+        else:
+            is_admin = command == "create-admin"
+            create = auth.create_administrator if is_admin else auth.create_operator
+            name = input("Name: ")
+            username = input("Username: ")
+            password = _read_new_password()
+            with open_session() as session:
+                create(session, name=name, username=username, password=password)
+            print(f"The {'administrator' if is_admin else 'administrative operator'} was created.")
     except (InputError, InvalidPasswordError, auth.AccountError) as error:
         return _fail(str(error))
     except SQLAlchemyError:

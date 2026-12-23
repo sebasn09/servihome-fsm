@@ -9,11 +9,12 @@ Project context and development guidelines for Claude.
 - **Repository:** `servihome-fsm`
 - **Nature:** simulated customer engagement; the product itself is meant to be real and
   functional, for learning and portfolio purposes.
-- **Current phase:** Sprint 2. In Sprint 1, the development environment (Issue #22), the FastAPI application with a health
-  check (Issue #24), the database foundation (Issue #28), customer registration and lookup (Issue #30), basic
-  service order creation and lookup (Issue #32), the initial administrative web interface (Issue #34), its
-  end-to-end tests (Issue #36), and running them in GitHub Actions (Issue #38) were authorized.
-  In Sprint 2, authentication for administrators (Issue #41) is authorized. See [Implementation
+- **Current phase:** Sprint 2. In Sprint 1, the development environment (Issue #22), the FastAPI application
+  with a health check (Issue #24), the database foundation (Issue #28), customer registration and lookup
+  (Issue #30), basic service order creation and lookup (Issue #32), the initial administrative web interface
+  (Issue #34), its end-to-end tests (Issue #36), and running them in GitHub Actions (Issue #38) were
+  authorized. In Sprint 2, authentication for administrators (Issue #41), and role-based authorization with
+  access for administrative operators (Issue #43), are authorized. See [Implementation
   authorization](#implementation-authorization).
 
 ## Team
@@ -55,8 +56,9 @@ Read the relevant document before working on a task:
   sign-out (Issue #41). The four models in DEC-003 and their first migration (Issue #28), and the credentials
   and sessions in DEC-011 with theirs (Issue #41), are authorized. The web interface at `/` and its files in
   `/static` are authorized for those endpoints only (Issue #34). Other business logic and endpoints, including
-  editing or deleting records, duplicate detection, assignment and status changes, account management,
-  permissions by role, and any change to the models or migrations need an issue that authorizes each one.
+  editing or deleting records, duplicate detection, assignment and status changes, account management, access
+  for technicians, other permissions (DEC-012), and any change to the models or migrations need an issue that
+  authorizes each one.
 - Do not implement functionality that depends on an open decision in `docs/mvp-scope.md`.
 - Do not add or update dependencies without justification and approval.
 - Docker is deferred to a later task. Continuous deployment is not authorized.
@@ -104,6 +106,7 @@ the repository folder:
 | Run the end-to-end tests | `python -m pytest e2e` |
 | Run the application | `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers` |
 | Create an administrator, in PowerShell | `.venv\Scripts\python.exe -m app.cli create-admin` |
+| Create an administrative operator, in PowerShell | `.venv\Scripts\python.exe -m app.cli create-operator` |
 | Reset a password, in PowerShell | `.venv\Scripts\python.exe -m app.cli reset-password` |
 | Create or update the database | `python -m alembic upgrade head` |
 | Check that models and migrations match | `python -m alembic check` |
@@ -123,10 +126,15 @@ Follow the structure of the customer functionality:
 
 ### Authentication
 
-The approved rules are in `docs/decisions.md` (DEC-011).
+The approved rules are in `docs/decisions.md` (DEC-011 and DEC-012).
 
-- Every new endpoint needs a session: use `dependencies=[Depends(require_user)]` in its router. A public one
-  needs approval, and a change in `PUBLIC` in `tests/test_auth.py`.
+- Every new endpoint with data needs a permission (DEC-012): use `dependencies=[Depends(authorize)]` in its
+  router, and add its method and path to `OPERATION_PERMISSIONS` in `app/api/authorization.py`. Never use only
+  `require_user`, which does not check permissions. An endpoint without a permission or public needs approval,
+  and a change in `SESSION_ONLY` in `tests/test_authorization.py` or `PUBLIC` in `tests/test_auth.py`.
+- Do not change the permissions, or the roles that can sign in, without approval. Never enable technicians in
+  the application to test them: use the synthetic user in `tests/test_authorization.py`.
+- A future role change or deactivation must delete the sessions of the account in the same transaction.
 - Never write passwords, tokens or their hashes in responses, logs, errors or the browser storage.
 - Never create default accounts. Create accounts and reset passwords only through `app/services/auth.py`.
 - Do not change the scrypt parameters, times or limits without approval. Keep the previous parameters in
@@ -153,6 +161,7 @@ The structure and behavior are in `docs/architecture.md` (Web interface).
 - Create elements with `app/static/js/dom.js` and show data as text. Never use `innerHTML`, scripts or
   styles inside the HTML.
 - Send requests only from `js/api.js`. Never retry a registration automatically.
+- A 403 never ends the session, and a 401 always does. Keep the values of a rejected form.
 - Show data only from the function that `startSession()` calls. Never restore a session after a failed
   sign-out.
 - Write visible text in Spanish, in `index.html` or the modules. Keep the code and comments in English, and
@@ -175,8 +184,12 @@ The approach is in `docs/decisions.md` (DEC-009), and the installation in `READM
 - Keep them in `e2e/`, and run them separately from `tests/`. Use the `web`, `api`, `server` and
   `add_customer` fixtures in `e2e/conftest.py`, or `guest` and `administrator` to start without a session.
   Each test prepares its own data.
+- Test what an operator can really do with a real sign-in. Keep it apart from the rejections that only exist
+  in the tests, in `test_authorization.py`.
 - Do not weaken the protection of the development database, and do not use `ATTACH DATABASE`.
 - Find elements by role, label or text, use `expect()`, and never wait for a fixed time.
+- To use a request that a test keeps, get it with `wait_for_request()`. The page can show a change before it
+  sends the request.
 - Prefer real responses. Put the tests that simulate or delay them, or the events of the browser, in
   `test_simulated_responses.py`.
 - Install browsers only in `.venv/ms-playwright`, with `PLAYWRIGHT_BROWSERS_PATH`.

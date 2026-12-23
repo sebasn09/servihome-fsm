@@ -165,7 +165,9 @@ How the operator's confirmation is sent to the API is TBD, as part of the endpoi
 | `GET /customers` | List the customers in order of registration. `search` filters by part of the name or phone | 200 with a list, which can be empty |
 | `GET /customers/{customer_id}` | Return one customer | 200, 404 if it does not exist, 422 if the ID is not a 64-bit integer |
 
-The customer and order endpoints need a [session](#authentication-and-sessions). Without one, they return 401.
+The customer and order endpoints need a [session](#authentication-and-sessions), and the
+[permission](#authorization) of the operation. Without a session they return 401. With a session without
+permission, they return 403 with `Not allowed`, before checking the fields or looking for the record.
 
 The customer endpoints implement [FR-018](requirements.md#fr-018-customer-registration-and-lookup):
 
@@ -247,10 +249,13 @@ standard JavaScript modules, without a build step.
   and the page is loaded again. A response that arrives later is ignored. The other tabs do the same.
 - **Expiry:** when `expires_in` runs out, the interface asks the server, because another tab could have
   extended the session. If the server does not answer, the data is also removed.
+- **Without permission:** a 403 from a customer or order endpoint is explained in the list, the detail or the
+  form. The session continues, the values of the form are kept, and it can be sent again. Only a 401 ends the
+  session.
 - **Failed sign-out:** every tab stays locked, also after reloading, and only offers to sign out again.
 - **Signing in and out at the same time:** only one tab can do it at a time. A sign-out waits for a sign-in
-  that is being checked in another tab, and also ends its session. A late sign-in never cancels a sign-out that is not
-  confirmed.
+  that is being checked in another tab, and also ends its session. A late sign-in never cancels a sign-out
+  that is not confirmed.
 - **Browser storage:** it only has two marks with fixed values: a sign-out that is not confirmed, and the
   message to show after reloading.
 - **Validation:** the interface checks mandatory fields and that the customer ID is an integer. The API
@@ -265,7 +270,8 @@ standard JavaScript modules, without a build step.
 
 Known limitations:
 
-- It is a local prototype, only for administrators. See the [security limitations](#security-limitations).
+- It is a local prototype, only for administrators and administrative operators. See the [security
+  limitations](#security-limitations).
 - Values in a form that was not sent are lost when the session ends. Writing in a form does not extend it.
 - Records cannot be edited or deleted, and lists are not divided into pages.
 - The order customer selector contains every customer, without a search.
@@ -441,7 +447,7 @@ People who use the application.
 |---|---|---|---|
 | `id` | Identifier | Required | Primary key |
 | `name` | Text | Required | |
-| `role` | Text | Required | Preliminary roles are in [FR-011](requirements.md#fr-011-role-based-access-control). Administrators are stored as `administrator`. The other values are TBD |
+| `role` | Text | Required | Preliminary roles are in [FR-011](requirements.md#fr-011-role-based-access-control). The stored values are `administrator`, `administrative_operator` and `field_technician` ([DEC-012](decisions.md#dec-012-role-based-authorization)). The database does not restrict them |
 | `is_active` | Boolean | Required | False when the account is deactivated |
 | `created_at` | Date and time | Required | |
 | `updated_at` | Date and time | Required | |
@@ -624,12 +630,22 @@ browser is untrusted until it passes this boundary.
   business rules, so the service layer applies them.
 - **Frontend:** hiding an option in the interface is not a security control (BR-026).
 
-The final permission matrix ([OQ-06](requirements.md#pending-definition-or-approval)) is TBD, so only
-administrators can sign in for now.
+### Authorization
+
+The approved permissions are in [DEC-012](decisions.md#dec-012-role-based-authorization), pending customer
+approval (OQ-06). Only administrators and administrative operators can sign in.
+
+| File | Responsibility |
+|---|---|
+| `app/services/permissions.py` | Roles, their permissions, and which ones can sign in |
+| `app/api/authorization.py` | Permission of each operation, and the check that the routers with data use |
+
+The check includes the one of the session. An operation that is not in the table is rejected for every role.
 
 ### Authentication and sessions
 
-The decision and its values are in [DEC-011](decisions.md#dec-011-authentication-and-sessions).
+The decision and its values are in [DEC-011](decisions.md#dec-011-authentication-and-sessions), and the roles
+that can sign in, in [DEC-012](decisions.md#dec-012-role-based-authorization).
 
 | File | Responsibility |
 |---|---|
@@ -641,7 +657,7 @@ The decision and its values are in [DEC-011](decisions.md#dec-011-authentication
 | `app/services/login_limits.py` | Limits for repeated attempts |
 | `app/repositories/auth.py` | Queries for credentials and sessions |
 | `app/data/` | List of weak passwords, with its origin and licenses. It is not served |
-| `app/cli.py` | [Commands](../README.md#manage-administrator-accounts) for administrator accounts |
+| `app/cli.py` | [Commands](../README.md#manage-administrative-accounts) for administrative accounts |
 
 A request passes these checks in order:
 
@@ -652,7 +668,8 @@ A request passes these checks in order:
 | 3 | If it can change data, it has the exact origin of the application | 403 |
 | 4 | The JSON can be read | 422 |
 | 5 | It has an active session, except in the public endpoints | 401 |
-| 6 | The fields are valid | 422 |
+| 6 | The role has the permission of the operation, in the endpoints with data | 403 |
+| 7 | The fields are valid | 422 |
 
 **Malformed JSON:** FastAPI reads the body before checking the session. Without a session, a request with JSON
 that cannot be read gets 422 instead of 401. It does not reach the services or the database, and only reveals
@@ -669,12 +686,19 @@ and `X-Frame-Options: DENY`. All these except the page and its files also have `
 ### Security limitations
 
 - **Local mode without encryption:** it is only for the same computer. Its cookie is not `Secure`.
-- **No authorization by role:** every administrator can use all the functionality (OQ-06). The other roles
-  cannot sign in.
+- **Same access for both administrative roles:** an operator can do the same as an administrator in the
+  application. The other roles cannot sign in.
 - **Account management:** accounts cannot be listed, edited or deactivated from the application, and users
   cannot change their own password. There is no second authentication factor.
-- **Access to the computer:** whoever can write in the database or run the commands can create an
-  administrator. The database and its backups are not encrypted.
+- **Password reset:** it ends the open sessions, but the account stays active. It is not a way to deactivate it.
+- **Changes made directly in the database:** a new role or state applies to the next request, but the sessions
+  are not deleted. If the account is reactivated, or gets its previous role again, a session that has not
+  expired works again. Resetting the password before that deletes them, but only for administrators and
+  administrative operators.
+- **Changes during a request:** the permission is checked before the operation. If the role changes between
+  both, that request can still finish.
+- **Access to the computer:** whoever can write in the database or run the commands can create administrators
+  and operators, or change their passwords. The database and its backups are not encrypted.
 - **Attempt limits:** they are in memory, so they disappear with a restart, and several processes would not
   share them. Users behind the same address share its 20 attempts. In local mode, everyone has the same
   address. Someone with many addresses could fill the 10,000 places, and prevent new sign-ins while it
@@ -702,7 +726,8 @@ Before any deployment:
 5. **Memory:** reserve 256 MiB for two password checks at the same time.
 6. **Database:** SQLite is not selected for operational use. Define the file permissions, the protected
    backups and how long they are kept.
-7. **Permissions:** approve and implement the permission matrix (OQ-06) before giving access to other roles.
+7. **Permissions:** get the customer's approval of the permission matrix (OQ-06). Before giving access to
+   technicians, limit it to their own orders. Implement account deactivation, which must delete the sessions.
 8. **Monitoring:** decide which access events are recorded, and how personal data is kept out of the logs.
 9. **Data:** only fictional data is used until the customer approves the system and its privacy conditions
    (NFR-006).

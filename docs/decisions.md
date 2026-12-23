@@ -17,6 +17,7 @@ Log of approved project and architectural decisions.
 | [DEC-009](#dec-009-end-to-end-testing-approach) | 2026-12-22 | End-to-end testing approach | Sebastián (Lead Engineer) |
 | [DEC-010](#dec-010-end-to-end-tests-in-github-actions) | 2026-12-22 | End-to-end tests in GitHub Actions | Sebastián (Lead Engineer) |
 | [DEC-011](#dec-011-authentication-and-sessions) | 2026-12-23 | Authentication and sessions | Sebastián (Lead Engineer). Pending customer approval |
+| [DEC-012](#dec-012-role-based-authorization) | 2026-12-23 | Role-based authorization | Sebastián (Lead Engineer). Pending customer approval |
 
 ### DEC-001: Preliminary technology stack
 
@@ -428,6 +429,7 @@ decision covers who the user is, not what each role can do.
 
 - **Access:** only active users with the role stored as `administrator`, checked when they sign in and in
   every request. The other roles cannot sign in until their permissions are approved.
+  [DEC-012](#dec-012-role-based-authorization) later added administrative operators.
 - **Usernames:** 3 to 50 characters: unaccented letters, digits, `.`, `_` and `-`. They are stored in
   lowercase and are unique, so uppercase letters do not matter. The application and the database enforce it,
   including the rejection of the NUL character.
@@ -495,6 +497,64 @@ decision covers who the user is, not what each role can do.
 
 The implementation, its limitations and what is needed before a deployment are in
 [architecture.md](architecture.md#authentication-and-sessions).
+
+### DEC-012: Role-based authorization
+
+- **Date:** 2026-12-23
+- **Approved by:** Sebastián (Lead Engineer), internally. Pending customer approval (OQ-06)
+
+**Context:** [DEC-011](#dec-011-authentication-and-sessions) only identifies the user. Administrative operators
+need access, and technicians must not have it until it can be limited to their own orders (BR-025).
+
+**Options considered:**
+
+- **A permission in each endpoint or a central table:** with a declaration in each endpoint, forgetting it
+  leaves the endpoint open. With a central table, a missing entry closes it.
+- **Permissions in the database or in the code:** nobody can edit permissions from the application, so tables
+  would add a migration without a use.
+
+**Decision:**
+
+| Permission | Operations | Administrator | Administrative operator | Field technician |
+|---|---|---|---|---|
+| `customers.register` | `POST /customers` | Yes | Yes | No |
+| `customers.consult` | `GET /customers`, `GET /customers/{customer_id}` | Yes | Yes | No |
+| `orders.create` | `POST /orders` | Yes | Yes | No |
+| `orders.consult_all` | `GET /orders`, `GET /orders/{order_id}` | Yes | Yes | No |
+
+- **Stored roles:** `administrator`, `administrative_operator` and `field_technician`. Any other value has no
+  permissions.
+- **Identification:** each operation is identified by its method and the complete path of its route. One that
+  is not in the table is rejected for every role, including administrators.
+- **Sign-in:** only active administrators and administrative operators. Technicians and unknown roles get the
+  same response as a wrong password.
+- **Responses:** 401 without a valid session, which includes the roles that cannot sign in. 403 `Not allowed`
+  with a valid session without permission, before checking the fields or looking for the record.
+- **Current role:** it is read from the database in every request.
+- **Role changes during a sign-in:** the session is only saved if the role is still the one that was read
+  before checking the password, even if both roles can sign in.
+- **Interface:** a 403 is explained in Spanish and does not end the session. After a denied registration, the
+  values stay in the form and it can be sent again. The interface does not receive the role, because both
+  roles can use everything that it shows.
+- **Accounts:** the local command `create-operator` creates operators, and `reset-password` accepts both roles.
+  A password reset is not a deactivation: whoever knows the new password can sign in.
+
+**Mandatory for the future account management:** changing the role of an account, or deactivating it, must
+delete all its sessions in the same transaction. **This is not implemented**, because the application cannot do
+either of them yet.
+
+**Consequences:**
+
+- No migration or dependency was added.
+- The two administrative roles have the same access for now, so nobody gets a 403 for a missing permission in
+  normal use. The tests create that situation artificially.
+- The two administrative roles will differ in account management (BR-027, BR-028).
+- A role or state changed directly in the database applies to the next request, but does not delete the
+  sessions. If the change is undone, a session that has not expired works again.
+- Assignment, account management and the access of technicians have no permissions in the code until their
+  operations exist.
+
+The implementation is in [architecture.md](architecture.md#authorization).
 
 ## Entry template
 
