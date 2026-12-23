@@ -15,9 +15,13 @@
       <img src="/static/images/servihome-logo.png" alt="ServiHome Solutions" width="1536" height="1024">
     </span>
     <span class="product">ServiHome FSM</span>
+    <div class="user" id="user" hidden>
+      <span class="user-name" id="user-name"></span>
+      <button type="button" class="button" id="sign-out">Cerrar sesión</button>
+    </div>
   </header>
 
-  <nav class="sidebar" id="navigation" aria-label="Principal">
+  <nav class="sidebar" id="navigation" aria-label="Principal" hidden>
     <a href="#clientes" data-view="customers">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 19.5v-1a4.5 4.5 0 0 1 4.5-4.5h4a4.5 4.5 0 0 1 4.5 4.5v1M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14.3a4.5 4.5 0 0 1 3.5 4.2v1"/></svg>
       Clientes
@@ -30,6 +34,31 @@
 
   <main class="workspace">
     <noscript><p class="notice notice-error">Esta aplicación necesita JavaScript para funcionar.</p></noscript>
+
+    <section class="session" id="session" aria-labelledby="session-title">
+      <div class="session-card">
+        <h1 id="session-title" tabindex="-1">ServiHome FSM</h1>
+        <p id="session-message" role="status"></p>
+        <p class="notice notice-error" id="session-error" role="alert" hidden></p>
+        <form id="sign-in-form" method="post" novalidate hidden>
+          <div class="notice notice-error" role="alert" data-form-error hidden></div>
+          <fieldset>
+            <div class="field">
+              <label for="sign-in-username">Usuario</label>
+              <input type="text" id="sign-in-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required aria-describedby="sign-in-username-error">
+              <p class="field-error" id="sign-in-username-error"></p>
+            </div>
+            <div class="field">
+              <label for="sign-in-password">Contraseña</label>
+              <input type="password" id="sign-in-password" name="password" autocomplete="current-password" required aria-describedby="sign-in-password-error">
+              <p class="field-error" id="sign-in-password-error"></p>
+            </div>
+          </fieldset>
+          <button type="submit" class="button button-primary" data-pending-label="Iniciando sesión…">Iniciar sesión</button>
+        </form>
+        <button type="button" class="button button-primary" id="session-retry" hidden></button>
+      </div>
+    </section>
 
     <section class="view" id="customers-view" aria-labelledby="customers-title" hidden>
       <div class="list-area">
@@ -65,7 +94,7 @@
           <h2 id="customers-panel-title" tabindex="-1"></h2>
           <button type="button" class="close" data-action="close" aria-label="Cerrar panel">×</button>
         </div>
-        <form class="panel-content" data-content="form" novalidate hidden>
+        <form class="panel-content" data-content="form" autocomplete="off" novalidate hidden>
           <div class="panel-body">
             <div class="notice notice-error" role="alert" data-form-error hidden></div>
             <fieldset>
@@ -129,7 +158,7 @@
           <h2 id="orders-panel-title" tabindex="-1"></h2>
           <button type="button" class="close" data-action="close" aria-label="Cerrar panel">×</button>
         </div>
-        <form class="panel-content" data-content="form" novalidate hidden>
+        <form class="panel-content" data-content="form" autocomplete="off" novalidate hidden>
           <div class="panel-body">
             <div class="notice notice-error" role="alert" data-form-error hidden></div>
             <fieldset>

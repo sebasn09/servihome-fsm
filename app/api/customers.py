@@ -3,15 +3,20 @@
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.api.dependencies import SessionDependency
+from app.api.dependencies import SessionDependency, require_user
 from app.models import Customer
 from app.schemas.customer import CustomerCreate, CustomerRead
 from app.schemas.types import RecordId
 from app.services import customers
 
-router = APIRouter(prefix="/customers", tags=["customers"])
+router = APIRouter(
+    prefix="/customers",
+    tags=["customers"],
+    dependencies=[Depends(require_user)],
+    responses={status.HTTP_401_UNAUTHORIZED: {"description": "Not authenticated"}},
+)
 
 
 @router.post("", response_model=CustomerRead, status_code=status.HTTP_201_CREATED)

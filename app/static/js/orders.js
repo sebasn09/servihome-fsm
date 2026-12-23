@@ -2,7 +2,7 @@
 
 import { createOrder, getOrder, LatestRequest, listCustomers, listOrders } from "./api.js";
 import { addOptions, badge, description, detailButton, element, row } from "./dom.js";
-import { RegistrationForm } from "./form.js";
+import { RequestForm } from "./form.js";
 import { RecordList } from "./list.js";
 import { Panel } from "./panel.js";
 import {
@@ -11,6 +11,7 @@ import {
   label,
   loadErrorMessage,
   PRIORITIES,
+  saveErrorMessage,
   STATUSES,
 } from "./text.js";
 
@@ -39,10 +40,11 @@ export function createOrdersView() {
     emptyMessage: () => "Todavía no hay órdenes de servicio.",
   });
 
-  const form = new RegistrationForm(view.querySelector('[data-content="form"]'), {
+  const form = new RequestForm(view.querySelector('[data-content="form"]'), {
     send: createOrder,
     prepare: (values) => ({ ...values, customer_id: parseId(values.customer_id) }),
-    notFoundMessage: "El cliente seleccionado ya no existe. Seleccione otro.",
+    errorMessage: (error) =>
+      saveErrorMessage(error, "El cliente seleccionado ya no existe. Seleccione otro."),
     onSaved(order) {
       const notice = element("p", {
         className: "notice",

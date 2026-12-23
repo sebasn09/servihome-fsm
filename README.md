@@ -5,7 +5,7 @@
 | **Project ID** | PRJ-001 |
 | **Repository** | `servihome-fsm` |
 | **Developed by** | Peter Lab |
-| **Status** | Sprint 1 in progress: customers and basic service orders can be registered and consulted in a local web interface. It is a prototype without authentication, not ready for production |
+| **Status** | Sprint 2 in progress: customers and basic service orders can be registered and consulted in a local web interface, after signing in as an administrator. It is a prototype, not ready for production |
 
 ServiHome FSM is a field service management system. It is based on a **simulated customer
 engagement**, with the goal of building a real, functional software product for learning and
@@ -74,19 +74,19 @@ The project structure is described in
 With the virtual environment active:
 
 ```bash
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers
 ```
 
 | Address | Content |
 |---|---|
-| <http://127.0.0.1:8000/> | [Web interface](#use-the-web-interface), in Spanish. Needs the [database](#set-up-the-database) |
+| <http://127.0.0.1:8000/> | [Web interface](#use-the-web-interface), in Spanish. Needs the [database](#set-up-the-database) and an [administrator](#manage-administrator-accounts) |
 | <http://127.0.0.1:8000/health> | Health check. Returns `{"status":"ok"}` |
-| <http://127.0.0.1:8000/customers> | Registered customers. Needs the [database](#set-up-the-database) |
-| <http://127.0.0.1:8000/orders> | Service orders. Needs the [database](#set-up-the-database) |
+| <http://127.0.0.1:8000/customers> | Registered customers. Needs a session |
+| <http://127.0.0.1:8000/orders> | Service orders. Needs a session |
 | <http://127.0.0.1:8000/docs> | Automatic API documentation. The page loads its styles and scripts from the internet |
 
-Press `Ctrl+C` to stop the server. It only accepts connections from the same computer. Do not expose
-it publicly: the application has no authentication yet.
+Press `Ctrl+C` to stop the server. It only accepts connections from the same computer. Do not expose it on a
+network: the [deployment prerequisites](docs/architecture.md#deployment-prerequisites) are not met yet.
 
 ### Set up the database
 
@@ -100,17 +100,108 @@ Alembic creates it and manages its schema. With the virtual environment active:
 | List the migrations | `python -m alembic history` |
 | Check that the models and the migrations match | `python -m alembic check` |
 
-Run `upgrade head` before `check`. The health check works without a database.
+If you already have a database, [make a backup](#update-an-existing-database) before `upgrade head`. Run
+`upgrade head` before `check`. The health check works without a database.
 
 `python -m alembic downgrade` can delete tables and their data. Do not run it on a database that you
 want to keep.
 
+### Update an existing database
+
+A new version can include migrations. Authentication, for example, adds the migration `6e27a0789fee`. It keeps
+the existing data, but if a migration fails, SQLite can keep part of its changes. Always make a backup first.
+
+1. Stop the application with `Ctrl+C`.
+2. Check the current migration:
+
+   ```bash
+   python -m alembic current
+   ```
+
+3. Make a backup. Copy the whole block into Git Bash. To keep several backups, change the second name each
+   time:
+
+   ```bash
+   python - <<'EOF'
+   import sqlite3
+   from pathlib import Path
+
+   source, backup = Path("servihome.db"), Path("servihome-backup.db")
+
+   # "mode=ro" never changes the database, and fails if it does not exist.
+   database = sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True)
+   customers = database.execute("SELECT count(*) FROM customers").fetchone()[0]
+   # "x" creates the file, and fails if there is already one with that name.
+   backup.open("x").close()
+   database.execute("VACUUM INTO ?", [str(backup)])
+   database.close()
+
+   copy = sqlite3.connect(f"{backup.resolve().as_uri()}?mode=ro", uri=True)
+   print("Integrity:", copy.execute("PRAGMA integrity_check").fetchone()[0])
+   print("Customers:", customers, "copied:", copy.execute("SELECT count(*) FROM customers").fetchone()[0])
+   copy.close()
+   EOF
+   ```
+
+4. Continue only if the integrity is `ok` and both numbers of customers are the same. With any error, there is
+   no valid backup:
+
+   | Error | Meaning |
+   |---|---|
+   | `unable to open database file` | There is no database in this folder. Check that you are in the repository folder |
+   | `FileExistsError` | There is already a file with the name of the backup. It was not changed. Use another name |
+
+   If the error is a different one, delete the incomplete backup before trying again.
+
+5. Apply the migrations, and check the result:
+
+   ```bash
+   python -m alembic upgrade head
+   python -m alembic current
+   python -m alembic check
+   ```
+
+If something fails, restore the backup with the application stopped. This replaces the current database, and
+loses what was saved after the backup:
+
+```bash
+cp servihome-backup.db servihome.db
+```
+
+Git ignores the files that end in `.db`. A backup has the same information as the database, including password
+hashes: do not share it, and delete it when it is not needed.
+
+### Manage administrator accounts
+
+The interface needs an administrator, and there are no default accounts. After [updating the
+database](#update-an-existing-database), create the first one. Use PowerShell in the repository folder. Git
+Bash may not provide the terminal that hides the password, and then the command stops without changing
+anything.
+
+| Task | Command in PowerShell |
+|---|---|
+| Create an administrator | `.venv\Scripts\python.exe -m app.cli create-admin` |
+| Change a forgotten password | `.venv\Scripts\python.exe -m app.cli reset-password` |
+
+The commands ask for the information. The password is never shown, and has to be entered twice:
+
+- **Username:** 3 to 50 characters: unaccented letters, digits, `.`, `_` or `-`. Uppercase letters do not
+  matter.
+- **Password:** 15 to 128 characters. A phrase of several words is a good option, and a password manager can
+  be used. Common passwords, repetitions and sequences are rejected.
+
+Changing a password ends all the open sessions of that user. Do not write passwords in commands, files or
+issues.
+
 ### Use the web interface
 
-1. [Create the database](#set-up-the-database).
-2. [Run the application](#run-the-application) and open <http://127.0.0.1:8000/>.
-3. In **Clientes**, register a customer with **Nuevo cliente**. Use only fictional data.
-4. In **Órdenes de servicio**, create an order for that customer with **Nueva orden**.
+1. [Create the database](#set-up-the-database), or [update it](#update-an-existing-database).
+2. [Create an administrator](#manage-administrator-accounts).
+3. [Run the application](#run-the-application), open <http://127.0.0.1:8000/> and sign in.
+4. In **Clientes**, register a customer with **Nuevo cliente**. Use only fictional data.
+5. In **Órdenes de servicio**, create an order for that customer with **Nueva orden**.
+6. Use **Cerrar sesión** when you finish. The session also ends after 30 minutes without activity, or after 12
+   hours. Values in a form that was not sent are lost.
 
 Select a customer name or an order number to see its details. There is nothing to build or install: the
 application serves the HTML, CSS and JavaScript files in `app/static/`. Reload the page after changing
@@ -119,8 +210,9 @@ them. Records cannot be edited or deleted yet. The other limitations are in
 
 ### Use the customer API
 
-Create the database first. The easiest way to try these endpoints is the documentation page at
-<http://127.0.0.1:8000/docs>. Use only fictional data.
+Create the database and an administrator first. The easiest way to try these endpoints is the documentation
+page at <http://127.0.0.1:8000/docs>. Start with `POST /auth/login`: the browser keeps the session for the
+other endpoints. Use only fictional data.
 
 | Endpoint | Purpose |
 |---|---|
@@ -190,7 +282,7 @@ Playwright version.
 | Run them without a visible browser | `python -m pytest e2e` |
 | Run them with a visible browser | `python -m pytest e2e --headed` |
 | Run only the ones that use the real responses | `python -m pytest e2e -m "not simulated"` |
-| Run only the ones with simulated or delayed responses | `python -m pytest e2e -m simulated` |
+| Run only the ones with simulated or delayed responses or events | `python -m pytest e2e -m simulated` |
 
 Run them from the repository folder, and always separately from `python -m pytest`. When a test fails, its
 screenshot and trace are saved in `e2e/test-results/`, until the next run. To open a trace:

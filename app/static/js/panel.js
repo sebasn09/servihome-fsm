@@ -32,7 +32,9 @@ export class Panel {
     const covered = coversList.matches && !this.panel.hidden;
     this.view.querySelector(".list-area").inert = covered;
     if (!this.view.hidden) {
-      document.getElementById("navigation").inert = covered;
+      for (const id of ["navigation", "user"]) {
+        document.getElementById(id).inert = covered;
+      }
     }
   }
 

@@ -2,10 +2,10 @@
 
 import { createCustomer, getCustomer, listCustomers } from "./api.js";
 import { description, detailButton, element, row } from "./dom.js";
-import { RegistrationForm } from "./form.js";
+import { RequestForm } from "./form.js";
 import { RecordList } from "./list.js";
 import { Panel } from "./panel.js";
-import { formatDateTime } from "./text.js";
+import { formatDateTime, saveErrorMessage } from "./text.js";
 
 const SEARCH_DELAY = 300;
 
@@ -31,9 +31,9 @@ export function createCustomersView({ onCustomerCreated }) {
         : "Todavía no hay clientes registrados.",
   });
 
-  const form = new RegistrationForm(view.querySelector('[data-content="form"]'), {
+  const form = new RequestForm(view.querySelector('[data-content="form"]'), {
     send: createCustomer,
-    notFoundMessage: "No se encontró el servicio de registro.",
+    errorMessage: (error) => saveErrorMessage(error, "No se encontró el servicio de registro."),
     onSaved(customer) {
       const notice = element("p", {
         className: "notice",

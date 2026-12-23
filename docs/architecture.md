@@ -57,7 +57,6 @@ PostgreSQL remains a candidate for future operational deployment, subject to eva
 
 ### To be defined
 
-- Authentication mechanisms: TBD ([OQ-29](requirements.md#pending-definition-or-approval))
 - Endpoint contracts: TBD, except the [implemented endpoints](#implemented-endpoints)
 - Operational deployment infrastructure: TBD
 - Docker configuration: to be implemented in a later task
@@ -161,10 +160,12 @@ How the operator's confirmation is sent to the API is TBD, as part of the endpoi
 
 | Endpoint | Purpose | Responses |
 |---|---|---|
-| `GET /health` | Health check | 200 |
+| `GET /health` | Health check. It does not need a session | 200 |
 | `POST /customers` | Register a customer with `name`, `phone` and an optional `email` | 201 with the customer, 422 if the input is not valid |
 | `GET /customers` | List the customers in order of registration. `search` filters by part of the name or phone | 200 with a list, which can be empty |
 | `GET /customers/{customer_id}` | Return one customer | 200, 404 if it does not exist, 422 if the ID is not a 64-bit integer |
+
+The customer and order endpoints need a [session](#authentication-and-sessions). Without one, they return 401.
 
 The customer endpoints implement [FR-018](requirements.md#fr-018-customer-registration-and-lookup):
 
@@ -203,6 +204,18 @@ FR-002, FR-004 and FR-007:
   separated by a space. For example, `Calle 45 # 20-30 Edificio La Carrera` becomes
   `Cll 45 # 20-30 Edificio La Carrera`.
 
+#### Authentication
+
+| Endpoint | Purpose | Responses |
+|---|---|---|
+| `POST /auth/login` | Start a session with `username` and `password` | 200 with the session and its cookie, 401 if the credentials are rejected, 422 if the input is not valid, 429 with `Retry-After` after too many attempts |
+| `GET /auth/session` | Return the current session. It does not extend it | 200, 401 without a session |
+| `POST /auth/logout` | End the current session | 204, also without a session |
+
+The session has the `username` and `name` of the user, and `expires_in`: the seconds until it ends without
+more activity. Any request can also get the responses 400 or 403 of the [request
+checks](#authentication-and-sessions).
+
 ### Web interface
 
 The administrative interface covers the customer and service order endpoints above. It is served by the
@@ -215,19 +228,31 @@ same application, so its requests have the same origin:
 
 | File | Responsibility |
 |---|---|
-| `index.html` | Structure of the two views, their forms and their side panels |
+| `index.html` | Structure of the sign-in form, the two views, their forms and their side panels |
 | `css/styles.css` | Approved colors, layout and adaptation to smaller screens |
 | `images/servihome-logo.png` | Approved logo |
 | `js/main.js` | Entry point and navigation between views |
+| `js/session.js` | Sign-in, sign-out, expiry and coordination between tabs |
 | `js/customers.js`, `js/orders.js` | Content and behavior of each view |
-| `js/list.js`, `js/form.js`, `js/panel.js` | Behavior shared by the views: lists, registration forms and side panels |
+| `js/list.js`, `js/form.js`, `js/panel.js` | Behavior shared by the views: lists, forms and side panels |
 | `js/api.js` | Requests to the API, and cancellation of old ones |
 | `js/text.js` | Spanish labels, dates and error messages |
 | `js/dom.js` | Safe creation of page elements |
 
-The design follows the [approved mockup](design/admin-portal-mockup.png), except that the municipality is
-free text. The scripts are standard JavaScript modules, without a build step.
+The design follows the [approved mockup](design/admin-portal-mockup.png), except that the municipality is free
+text. The mockup does not include the sign-in form, which uses the same colors and components. The scripts are
+standard JavaScript modules, without a build step.
 
+- **Session:** the page has no data until the server confirms the session. When it ends, the data is removed
+  and the page is loaded again. A response that arrives later is ignored. The other tabs do the same.
+- **Expiry:** when `expires_in` runs out, the interface asks the server, because another tab could have
+  extended the session. If the server does not answer, the data is also removed.
+- **Failed sign-out:** every tab stays locked, also after reloading, and only offers to sign out again.
+- **Signing in and out at the same time:** only one tab can do it at a time. A sign-out waits for a sign-in
+  that is being checked in another tab, and also ends its session. A late sign-in never cancels a sign-out that is not
+  confirmed.
+- **Browser storage:** it only has two marks with fixed values: a sign-out that is not confirmed, and the
+  message to show after reloading.
 - **Validation:** the interface checks mandatory fields and that the customer ID is an integer. The API
   still decides what is valid, and cleans the text.
 - **Registration:** a form is locked while its request is pending, and nothing is retried automatically.
@@ -240,7 +265,8 @@ free text. The scripts are standard JavaScript modules, without a build step.
 
 Known limitations:
 
-- It is a local prototype. Anyone who can reach it can use it, because there is no authentication.
+- It is a local prototype, only for administrators. See the [security limitations](#security-limitations).
+- Values in a form that was not sent are lost when the session ends. Writing in a form does not extend it.
 - Records cannot be edited or deleted, and lists are not divided into pages.
 - The order customer selector contains every customer, without a search.
 - A value that the interface does not know, such as a future status, is shown without a translation.
@@ -258,8 +284,10 @@ servihome-fsm/
 │   ├── repositories/   Repository layer: database access
 │   ├── models/         SQLAlchemy models
 │   ├── schemas/        Pydantic schemas
-│   ├── core/           Shared application code: database engine and sessions
+│   ├── core/           Shared application code: database, configuration and security
+│   ├── data/           List of weak passwords, with its licenses
 │   ├── static/         Frontend: index.html, css/, js/ and images/
+│   ├── cli.py          Commands for administrator accounts
 │   └── main.py         Application entry point
 ├── tests/              Unit, integration, database and API tests
 ├── e2e/                End-to-end tests with a browser
@@ -295,7 +323,8 @@ The error response format and logging are TBD.
 ## Data model
 
 This is a preliminary **conceptual** model for the MVP, selected in
-[DEC-003](decisions.md#dec-003-preliminary-relational-data-model). It defines entities, attributes and
+[DEC-003](decisions.md#dec-003-preliminary-relational-data-model), with the credentials and sessions of
+[DEC-011](decisions.md#dec-011-authentication-and-sessions). It defines entities, attributes and
 relationships. The [physical implementation](#physical-implementation) is described below.
 
 ```mermaid
@@ -304,6 +333,8 @@ erDiagram
     users |o--o{ service_orders : "is assigned to"
     service_orders ||--o{ order_history : "has"
     users ||--o{ order_history : "is responsible for"
+    users ||--o| user_credentials : "signs in with"
+    users ||--o{ user_sessions : "has"
 
     customers {
         identifier id PK
@@ -320,6 +351,21 @@ erDiagram
         boolean is_active
         datetime created_at
         datetime updated_at
+    }
+    user_credentials {
+        identifier user_id PK, FK
+        text username UK
+        text password_hash
+        datetime created_at
+        datetime updated_at
+    }
+    user_sessions {
+        identifier id PK
+        text token_hash UK
+        identifier user_id FK
+        datetime created_at
+        datetime last_activity_at
+        datetime expires_at
     }
     service_orders {
         identifier id PK
@@ -365,6 +411,8 @@ erDiagram
 | Technician and service orders | One user is assigned to zero or more orders. Each order has zero or one assigned technician | `service_orders.technician_id` |
 | Service order and history entries | One order has zero or more entries. Each entry belongs to one order | `order_history.order_id` |
 | User and history entries | One user is responsible for zero or more entries. Each entry has one responsible user | `order_history.user_id` |
+| User and credentials | One user has zero or one credentials. Without them, the user cannot sign in | `user_credentials.user_id` |
+| User and sessions | One user has zero or more sessions. Each session belongs to one user | `user_sessions.user_id` |
 
 ### Entities
 
@@ -393,13 +441,35 @@ People who use the application.
 |---|---|---|---|
 | `id` | Identifier | Required | Primary key |
 | `name` | Text | Required | |
-| `role` | Text | Required | Preliminary roles are in [FR-011](requirements.md#fr-011-role-based-access-control). Stored values TBD |
+| `role` | Text | Required | Preliminary roles are in [FR-011](requirements.md#fr-011-role-based-access-control). Administrators are stored as `administrator`. The other values are TBD |
 | `is_active` | Boolean | Required | False when the account is deactivated |
 | `created_at` | Date and time | Required | |
 | `updated_at` | Date and time | Required | |
 
-Login identifiers and credential-related attributes are TBD, together with the authentication
-mechanism (OQ-29).
+#### user_credentials
+
+What a user needs to sign in. It is separate from `users`, because not every user can sign in.
+
+| Attribute | Type | Nullability | Notes |
+|---|---|---|---|
+| `user_id` | Identifier | Required | Primary key, and foreign key to `users` |
+| `username` | Text | Required | Unique. 3 to 50 characters, in lowercase |
+| `password_hash` | Text | Required | scrypt hash with its parameters and salt. Never the password |
+| `created_at` | Date and time | Required | |
+| `updated_at` | Date and time | Required | |
+
+#### user_sessions
+
+Open sessions. Those that have ended are deleted the next time that someone signs in.
+
+| Attribute | Type | Nullability | Notes |
+|---|---|---|---|
+| `id` | Identifier | Required | Primary key |
+| `token_hash` | Text | Required | Unique. SHA-256 hash of the token. Never the token |
+| `user_id` | Identifier | Required | Foreign key to `users` |
+| `created_at` | Date and time | Required | |
+| `last_activity_at` | Date and time | Required | Updated once a minute at most |
+| `expires_at` | Date and time | Required | 12 hours after signing in |
 
 #### service_orders
 
@@ -447,7 +517,8 @@ Audit entries for service orders. The history is append-only through the applica
 
 ### Physical implementation
 
-The models are in `app/models/`, and the first migration (`36ea922a0e71`) creates the four tables. The
+The models are in `app/models/`, and the first migration (`36ea922a0e71`) creates the four tables of DEC-003.
+The second one (`6e27a0789fee`) adds `user_credentials` and `user_sessions`, without changing the others. The
 approved conventions are in [DEC-006](decisions.md#dec-006-database-conventions).
 
 | Conceptual type | SQLAlchemy type | Notes |
@@ -462,16 +533,17 @@ approved conventions are in [DEC-006](decisions.md#dec-006-database-conventions)
 
 - **Engine and sessions:** `app/core/database.py` creates the engine, enables foreign keys on every
   connection and provides the sessions.
-- **Constraints:** primary keys, four foreign keys, required attributes, the unique `order_number` and
-  a positive `estimated_duration`. Constraints have explicit names, so later migrations can change them.
+- **Constraints:** primary keys, six foreign keys, required attributes, the unique `order_number`, `username`
+  and `token_hash`, a positive `estimated_duration`, and the characters and length of `username`. Constraints
+  have explicit names, so later migrations can change them.
 - **Timestamps:** the application sets `created_at`, and changes `updated_at` when a record is modified
   through SQLAlchemy.
 - **Deletions:** the database rejects deleting a record that another one refers to. Nothing is deleted
   in cascade.
 
 The database does not restrict empty text, text length, or the values of `role`, `service_category`,
-`priority`, `status` and `action`. There are no indexes besides those of the primary keys and the unique
-`order_number`. Both are approved in DEC-006.
+`priority`, `status` and `action` (DEC-006). The only index besides those of the primary keys and the unique
+attributes is the one of `user_sessions.user_id`.
 
 ### Data integrity considerations
 
@@ -480,7 +552,7 @@ logic, so the service layer applies them.
 
 | Consideration | Applied by |
 |---|---|
-| Primary keys, foreign keys, required attributes, the unique `order_number` and a positive `estimated_duration` | Database |
+| Primary keys, foreign keys, required attributes, unique attributes, a positive `estimated_duration`, and the characters and length of `username` | Database |
 | When an assignment is made, the user must be an active and eligible technician (BR-033). A foreign key only guarantees that the user exists | Service layer |
 | A confirmed assignment has a technician, date, start time and estimated duration (BR-003) | Service layer |
 | An order cannot change to Completed without `completion_notes` (FR-013, BR-039) | Service layer |
@@ -503,7 +575,6 @@ approval.
 
 | Information | Related rules | Status |
 |---|---|---|
-| Login identifiers and credentials | FR-016 | TBD |
 | Photographs | FR-014, BR-040 | TBD or subject to future MVP prioritization |
 | Customer signature | FR-015 | Candidate enhancement, pending final MVP prioritization |
 | Notifications | BR-032, BR-043 | TBD or subject to future MVP prioritization |
@@ -553,8 +624,88 @@ browser is untrusted until it passes this boundary.
   business rules, so the service layer applies them.
 - **Frontend:** hiding an option in the interface is not a security control (BR-026).
 
-Authentication mechanisms ([OQ-29](requirements.md#pending-definition-or-approval)) and the final
-permission matrix ([OQ-06](requirements.md#pending-definition-or-approval)) are TBD.
+The final permission matrix ([OQ-06](requirements.md#pending-definition-or-approval)) is TBD, so only
+administrators can sign in for now.
+
+### Authentication and sessions
+
+The decision and its values are in [DEC-011](decisions.md#dec-011-authentication-and-sessions).
+
+| File | Responsibility |
+|---|---|
+| `app/core/config.py` | Local or HTTPS mode |
+| `app/core/middleware.py` | Checks of the host, client, origin and proxy headers, and response headers |
+| `app/core/security.py` | Password hashes and session tokens |
+| `app/api/auth.py`, `app/api/dependencies.py` | Authentication endpoints, and the session that the other ones need |
+| `app/services/auth.py`, `app/services/passwords.py` | Accounts and sessions, and the rules for new passwords |
+| `app/services/login_limits.py` | Limits for repeated attempts |
+| `app/repositories/auth.py` | Queries for credentials and sessions |
+| `app/data/` | List of weak passwords, with its origin and licenses. It is not served |
+| `app/cli.py` | [Commands](../README.md#manage-administrator-accounts) for administrator accounts |
+
+A request passes these checks in order:
+
+| # | Check | Response |
+|---|---|---|
+| 1 | It has no proxy headers, and has one valid host | 400 |
+| 2 | In local mode, it comes from the same computer | 403 |
+| 3 | If it can change data, it has the exact origin of the application | 403 |
+| 4 | The JSON can be read | 422 |
+| 5 | It has an active session, except in the public endpoints | 401 |
+| 6 | The fields are valid | 422 |
+
+**Malformed JSON:** FastAPI reads the body before checking the session. Without a session, a request with JSON
+that cannot be read gets 422 instead of 401. It does not reach the services or the database, and only reveals
+that the JSON is not valid. Valid JSON with invalid fields gets 401.
+
+**Validation errors:** the usual 422 response repeats what was sent, which could be a password. The `/auth/`
+endpoints only return `Invalid request`.
+
+**Response headers:** every response, except an unexpected error 500, has `X-Content-Type-Options: nosniff`
+and `X-Frame-Options: DENY`. All these except the page and its files also have `Cache-Control: no-store`.
+
+**Database errors:** they do not include the values, so that the log never has a password or token hash.
+
+### Security limitations
+
+- **Local mode without encryption:** it is only for the same computer. Its cookie is not `Secure`.
+- **No authorization by role:** every administrator can use all the functionality (OQ-06). The other roles
+  cannot sign in.
+- **Account management:** accounts cannot be listed, edited or deactivated from the application, and users
+  cannot change their own password. There is no second authentication factor.
+- **Access to the computer:** whoever can write in the database or run the commands can create an
+  administrator. The database and its backups are not encrypted.
+- **Attempt limits:** they are in memory, so they disappear with a restart, and several processes would not
+  share them. Users behind the same address share its 20 attempts. In local mode, everyone has the same
+  address. Someone with many addresses could fill the 10,000 places, and prevent new sign-ins while it
+  continues.
+- **Weak passwords:** the list is short and local. A leaked password that is not in it is accepted.
+- **No record of access:** successful and failed attempts are not recorded.
+- **Server log:** Uvicorn writes the address of each request, which includes the text of the customer
+  searches.
+- **Failed sign-out:** the data is removed from the browser, but the session continues in the server until it
+  is confirmed or it expires.
+- **Pages kept by the browser:** this behavior was only [tested with simulated
+  events](test-strategy.md#authentication-coverage).
+
+### Deployment prerequisites
+
+The application is not ready to be exposed on a network. HTTPS mode was only tested with simulated requests.
+Before any deployment:
+
+1. **Hosting and HTTPS:** approve them, and test the complete application with a real certificate. HTTP
+   requests are rejected instead of redirected, and the `Strict-Transport-Security` header is not sent.
+2. **Address:** set `SERVIHOME_PUBLIC_ORIGIN` to the exact public address, such as `https://example.com`.
+3. **Proxy:** requests with proxy headers are rejected. Using a proxy needs a decision about which one to
+   trust, because otherwise every user would seem to have the address of the proxy.
+4. **Processes:** use only one, or approve a shared storage for the attempt limits.
+5. **Memory:** reserve 256 MiB for two password checks at the same time.
+6. **Database:** SQLite is not selected for operational use. Define the file permissions, the protected
+   backups and how long they are kept.
+7. **Permissions:** approve and implement the permission matrix (OQ-06) before giving access to other roles.
+8. **Monitoring:** decide which access events are recorded, and how personal data is kept out of the logs.
+9. **Data:** only fictional data is used until the customer approves the system and its privacy conditions
+   (NFR-006).
 
 ## Deployment
 
@@ -570,4 +721,6 @@ Development and demonstration boundaries:
   (NFR-006).
 - SQLite is not selected for operational use.
 - Docker will be configured in a later task.
-- Hosting and connection security for demonstrations are TBD.
+- Hosting and connection security for demonstrations are TBD. See the [deployment
+  prerequisites](#deployment-prerequisites). Until then, the application only accepts connections from the
+  same computer, so it cannot be reached from mobile devices.

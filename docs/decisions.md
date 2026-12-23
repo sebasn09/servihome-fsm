@@ -16,6 +16,7 @@ Log of approved project and architectural decisions.
 | [DEC-008](#dec-008-service-order-creation) | 2026-12-19 | Service order creation | Sebastián (Lead Engineer). Pending customer approval |
 | [DEC-009](#dec-009-end-to-end-testing-approach) | 2026-12-22 | End-to-end testing approach | Sebastián (Lead Engineer) |
 | [DEC-010](#dec-010-end-to-end-tests-in-github-actions) | 2026-12-22 | End-to-end tests in GitHub Actions | Sebastián (Lead Engineer) |
+| [DEC-011](#dec-011-authentication-and-sessions) | 2026-12-23 | Authentication and sessions | Sebastián (Lead Engineer). Pending customer approval |
 
 ### DEC-001: Preliminary technology stack
 
@@ -135,8 +136,8 @@ address, service category and active order status, not only customer identity.
 - Additional tables need approval.
 - `completion_notes` can be empty until the order is completed. The service layer must require it before
   the order changes to Completed (FR-013, BR-039).
-- Authentication storage, photographs, notifications and advanced scheduling structures remain TBD or
-  subject to future MVP prioritization.
+- Authentication storage, defined later in [DEC-011](#dec-011-authentication-and-sessions), photographs,
+  notifications and advanced scheduling structures remain TBD or subject to future MVP prioritization.
 - Customer confirmation, signatures and linked follow-up orders are candidate enhancements, pending
   final MVP prioritization. The model does not store them.
 - The model is conceptual. The physical database, including exact types, indexes and migrations, will
@@ -401,6 +402,99 @@ developer's computer, so a pull request could break the web interface without a 
   which is TBD.
 
 The workflow is described in [test-strategy.md](test-strategy.md#continuous-integration).
+
+### DEC-011: Authentication and sessions
+
+- **Date:** 2026-12-23
+- **Approved by:** Sebastián (Lead Engineer). Pending customer approval
+
+**Context:** anyone who could reach the application could register and consult customers and orders. The
+authentication and account recovery mechanisms, and the creation of the first administrator, were undefined
+([OQ-29](requirements.md#partially-resolved-questions)). The permission matrix (OQ-06) is still open, so this
+decision covers who the user is, not what each role can do.
+
+**Options considered:**
+
+- **Sessions in the database or signed tokens:** a signed token does not need a query, but it cannot be ended
+  immediately after signing out, deactivating the account or changing the password.
+- **scrypt or Argon2id:** OWASP prefers Argon2id, but it needs a new dependency. scrypt is in the standard
+  library of Python, and OWASP accepts it with the parameters below.
+- **Separate tables or new columns in `users`:** SQLite would have to create `users` again to add the
+  restrictions, which fails when an order refers to a user.
+
+**Decision:**
+
+*Accounts*
+
+- **Access:** only active users with the role stored as `administrator`, checked when they sign in and in
+  every request. The other roles cannot sign in until their permissions are approved.
+- **Usernames:** 3 to 50 characters: unaccented letters, digits, `.`, `_` and `-`. They are stored in
+  lowercase and are unique, so uppercase letters do not matter. The application and the database enforce it,
+  including the rejection of the NUL character.
+- **First administrator and recovery:** two local commands, `create-admin` and `reset-password`. There are no
+  default accounts. The password is never visible, or accepted as an argument or from a file. If the terminal
+  cannot hide it, the command stops.
+- **Existing users:** the migration keeps them without credentials, so they cannot sign in.
+
+*Passwords*
+
+- **Length:** 15 to 128 characters, after normalizing them with Unicode NFC. Spaces and any language are
+  accepted. There are no composition rules and no periodic changes. Control characters are rejected.
+- **Weak passwords:** a new password is rejected if the complete text is in a local list, is the name, the
+  username or the name of the product, or is only a repetition or a sequence. The list has 326 entries: those
+  of 15 or more characters in a public list of 100,000 common passwords. Its origin and licenses are in
+  [NOTICE.md](../app/data/NOTICE.md).
+- **Storage:** scrypt with N = 2^17, r = 8 and p = 1, a random 16-byte salt and a 32-byte result. Stored
+  hashes with other parameters or lengths are rejected without calculating anything.
+
+*Sessions*
+
+- **Duration:** they end after 30 minutes without requests for data, or 12 hours after signing in. The server
+  enforces both. `expires_in` is the shorter remaining time.
+- **Token:** random, with 256 bits. The database only stores its SHA-256 hash.
+- **Cookie:** `HttpOnly`, `SameSite=Strict` and without a duration. With HTTPS it is also `Secure`, with the
+  `__Host-` prefix.
+- **End:** signing out ends only that session. Resetting a password ends all the sessions of that user in the
+  same transaction. A session cannot start if the account or the password changed while it was being checked.
+
+*Limits and requests*
+
+- **Attempts:** in 15 minutes, 5 for each username and address, and 20 for each address. No account is blocked
+  permanently, and other addresses are not affected. Two passwords can be checked at the same time.
+- **Maximum capacity:** 10,000 attempts are kept in memory. When it is full, every new attempt is rejected
+  with 429, even with the right password, until the oldest one stops counting (15 minutes at most) or a
+  successful sign-in frees a place. No attempt is forgotten early, and open sessions are not affected.
+- **Same response:** an unknown user, a wrong password, an inactive account and another role get the same
+  message, after the same work.
+- **Origin:** requests that can change data, including signing in and out, need the exact origin of the
+  application.
+- **Proxy headers:** requests that include them are rejected, because no proxy is approved.
+- **Local mode:** the default. It only accepts connections from the same computer, for `127.0.0.1` or
+  `localhost`.
+- **HTTPS mode:** needs the public address in `SERVIHOME_PUBLIC_ORIGIN`. An invalid value stops the
+  application. The API documentation is disabled.
+
+*Interface*
+
+- Data is requested only after checking the session. It is removed before signing out, and when the session
+  ends.
+- If signing out fails, every tab stays locked until it is confirmed. The session is never restored
+  automatically, not even by a sign-in that was pending in another tab.
+- The browser storage never has passwords, tokens or data.
+
+**Consequences:**
+
+- No dependency was added.
+- There are two new tables, `user_credentials` and `user_sessions`. An existing database needs the migration
+  before anyone can sign in.
+- Forgetting a password needs someone with access to the computer and its database.
+- Each password check uses 128 MiB of memory and about half a second.
+- The limits need a single process, and are lost when it restarts.
+- Values in a form that was not sent are lost when the session ends.
+- The restrictions of the username use functions of SQLite. Another database needs an equivalent.
+
+The implementation, its limitations and what is needed before a deployment are in
+[architecture.md](architecture.md#authentication-and-sessions).
 
 ## Entry template
 

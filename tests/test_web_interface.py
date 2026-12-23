@@ -91,6 +91,9 @@ async def test_api_routes_are_preserved(client: AsyncClient) -> None:
 
     assert routes == {
         "/health": {"get"},
+        "/auth/login": {"post"},
+        "/auth/logout": {"post"},
+        "/auth/session": {"get"},
         "/customers": {"get", "post"},
         "/customers/{customer_id}": {"get"},
         "/orders": {"get", "post"},

@@ -2,15 +2,20 @@
 
 from collections.abc import Sequence
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.api.dependencies import SessionDependency
+from app.api.dependencies import SessionDependency, require_user
 from app.models import ServiceOrder
 from app.schemas.order import OrderCreate, OrderRead
 from app.schemas.types import RecordId
 from app.services import orders
 
-router = APIRouter(prefix="/orders", tags=["orders"])
+router = APIRouter(
+    prefix="/orders",
+    tags=["orders"],
+    dependencies=[Depends(require_user)],
+    responses={status.HTTP_401_UNAUTHORIZED: {"description": "Not authenticated"}},
+)
 
 
 @router.post(
