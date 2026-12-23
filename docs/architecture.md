@@ -44,7 +44,7 @@ maintainability over unnecessary complexity.
 | **Pytest** | Automated tests of the Python code | Concise tests and reusable test setup, which support NFR-005 | Does not test browser behavior by itself |
 | **Playwright** | Automated tests in the browser | Tests complete workflows and can emulate mobile devices | Slower than other tests, and emulation does not replace testing on real devices |
 | **Git and GitHub** | Version control | Already used by the project for history, issues and reviews | GitHub is an external service |
-| **GitHub Actions** | Continuous integration | Integrated with the GitHub repository | Runs the Pytest tests on Windows only. Usage limits depend on the GitHub plan |
+| **GitHub Actions** | Continuous integration | Integrated with the GitHub repository | Runs the Pytest and Playwright tests on Windows only. Usage limits depend on the GitHub plan |
 | **Docker** | Containerization | Provides consistent environments | Not configured yet. SQLite data must be stored outside the container to survive its replacement |
 
 ### Not included at this stage
@@ -244,8 +244,7 @@ Known limitations:
 - Records cannot be edited or deleted, and lists are not divided into pages.
 - The order customer selector contains every customer, without a search.
 - A value that the interface does not know, such as a future status, is shown without a translation.
-- Its [end-to-end tests](test-strategy.md#web-interface-validation) only use Chromium, and do not run in
-  GitHub Actions.
+- Its [end-to-end tests](test-strategy.md#web-interface-validation) only use Chromium.
 
 ### Preliminary directory structure
 

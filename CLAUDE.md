@@ -12,8 +12,8 @@ Project context and development guidelines for Claude.
 - **Current phase:** Sprint 1. The development environment (Issue #22), the FastAPI application with a
   health check (Issue #24), the database foundation (Issue #28), customer registration and lookup
   (Issue #30), basic service order creation and lookup (Issue #32), the initial administrative web
-  interface (Issue #34), and its end-to-end tests (Issue #36) are authorized. See
-  [Implementation authorization](#implementation-authorization).
+  interface (Issue #34), its end-to-end tests (Issue #36), and running them in GitHub Actions (Issue #38)
+  are authorized. See [Implementation authorization](#implementation-authorization).
 
 ## Team
 
@@ -57,8 +57,7 @@ Read the relevant document before working on a task:
   change to the models or migrations need an issue that authorizes each one.
 - Do not implement functionality that depends on an open decision in `docs/mvp-scope.md`.
 - Do not add or update dependencies without justification and approval.
-- Docker is deferred to a later task. Continuous deployment is not authorized, and neither is running the
-  end-to-end tests in GitHub Actions.
+- Docker is deferred to a later task. Continuous deployment is not authorized.
 
 ### Repository boundary
 
@@ -180,11 +179,15 @@ The approved conventions are in `docs/decisions.md` (DEC-006).
 
 ### Continuous integration
 
-- **Workflow:** `.github/workflows/ci.yml`, named `CI`, with one job named `Python tests`.
+- **Workflow:** `.github/workflows/ci.yml`, named `CI`, with two independent jobs: `Python tests` and
+  `End-to-end tests` (DEC-010).
 - **Triggers:** pull requests that target `main`, and pushes to `main`.
-- **Environment:** `windows-latest` with Python 3.14.10, and a 10-minute limit.
-- **Checks:** dependency installation, `python -m pip check` and `python -m pytest -v`. Any failure
-  fails the job. Do not use `continue-on-error`.
+- **Environment:** `windows-latest` with Python 3.14.10. The limits are 10 minutes for `Python tests`, and 15
+  for `End-to-end tests`, with 5 for its test step.
+- **Checks:** dependency installation, `python -m pip check`, and `python -m pytest -v` or
+  `python -m pytest e2e -v`. Any failure fails its job. Do not use `continue-on-error` or automatic retries.
+- **Artifacts:** only the screenshots and traces of failed end-to-end tests, for seven days. They are public:
+  never upload databases, logs, environment files or real data.
 - **Permissions:** `contents: read` only. Do not add secrets, credentials or write permissions without
   approval.
 - **Actions:** use official GitHub actions, pinned to a full commit SHA with the release version in a
