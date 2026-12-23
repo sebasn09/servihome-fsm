@@ -170,6 +170,35 @@ python -m pytest
 The tests use temporary databases inside `tests/`, which are deleted when each test ends. They do not
 use the development database.
 
+### Run the end-to-end tests
+
+These tests use the web interface in a real Chromium browser, with a real server and a temporary database.
+They are separate from the tests above, which do not need a browser. With the virtual environment active,
+install their dependencies and the browser once, in Git Bash:
+
+```bash
+python -m pip install -r requirements-e2e.txt
+PLAYWRIGHT_BROWSERS_PATH="$PWD/.venv/ms-playwright" python -m playwright install chromium
+```
+
+The browser takes about 1 GB in `.venv/ms-playwright`. Always install it with that variable: the tests look
+for it only in that folder, and set the variable themselves. Repeat the second command after changing the
+Playwright version.
+
+| Task | Command |
+|---|---|
+| Run them without a visible browser | `python -m pytest e2e` |
+| Run them with a visible browser | `python -m pytest e2e --headed` |
+| Run only the ones that use the real responses | `python -m pytest e2e -m "not simulated"` |
+| Run only the ones with simulated or delayed responses | `python -m pytest e2e -m simulated` |
+
+Run them from the repository folder, and always separately from `python -m pytest`. When a test fails, its
+screenshot and trace are saved in `e2e/test-results/`, until the next run. To open a trace:
+
+```bash
+PLAYWRIGHT_BROWSERS_PATH="$PWD/.venv/ms-playwright" python -m playwright show-trace <path to trace.zip>
+```
+
 ## Continuous integration
 
 The [CI workflow](.github/workflows/ci.yml) uses GitHub Actions to install the pinned dependencies,

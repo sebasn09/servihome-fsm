@@ -1,0 +1,11 @@
+# End-to-end tests only. Exact versions verified with Python 3.14.10 on Windows.
+-r requirements.txt
+
+# Approved dependencies
+playwright==1.66.1
+pytest-playwright==0.10.0
+
+# Dependencies required by the packages above
+greenlet==3.5.6
+python-slugify==9.2.1
+text-unidecode==1.3

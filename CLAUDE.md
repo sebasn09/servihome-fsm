@@ -11,8 +11,9 @@ Project context and development guidelines for Claude.
   functional, for learning and portfolio purposes.
 - **Current phase:** Sprint 1. The development environment (Issue #22), the FastAPI application with a
   health check (Issue #24), the database foundation (Issue #28), customer registration and lookup
-  (Issue #30), basic service order creation and lookup (Issue #32), and the initial administrative web
-  interface (Issue #34) are authorized. See [Implementation authorization](#implementation-authorization).
+  (Issue #30), basic service order creation and lookup (Issue #32), the initial administrative web
+  interface (Issue #34), and its end-to-end tests (Issue #36) are authorized. See
+  [Implementation authorization](#implementation-authorization).
 
 ## Team
 
@@ -56,7 +57,8 @@ Read the relevant document before working on a task:
   change to the models or migrations need an issue that authorizes each one.
 - Do not implement functionality that depends on an open decision in `docs/mvp-scope.md`.
 - Do not add or update dependencies without justification and approval.
-- Playwright and Docker are deferred to later tasks. Continuous deployment is not authorized.
+- Docker is deferred to a later task. Continuous deployment is not authorized, and neither is running the
+  end-to-end tests in GitHub Actions.
 
 ### Repository boundary
 
@@ -84,7 +86,8 @@ Read the relevant document before working on a task:
 - **Data:** SQLite, SQLAlchemy and Alembic
 - **Frontend:** HTML, CSS and vanilla JavaScript
 - **Tests:** Pytest and HTTPX
-- **Versions:** pinned in `requirements.txt`
+- **End-to-end tests:** Playwright with Chromium
+- **Versions:** pinned in `requirements.txt`, and in `requirements-e2e.txt` for the end-to-end tests
 - **Coding standards:** TBD
 
 Install packages only inside `.venv`, never in the system Python. Run these commands in Git Bash from
@@ -97,6 +100,7 @@ the repository folder:
 | Install dependencies | `python -m pip install -r requirements.txt` |
 | Check compatibility | `python -m pip check` |
 | Run the tests | `python -m pytest` |
+| Run the end-to-end tests | `python -m pytest e2e` |
 | Run the application | `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000` |
 | Create or update the database | `python -m alembic upgrade head` |
 | Check that models and migrations match | `python -m alembic check` |
@@ -144,6 +148,18 @@ The structure and behavior are in `docs/architecture.md` (Web interface).
 - Use the `client` fixture in `tests/conftest.py`, which uses an isolated database, and mark the tests
   with `pytest.mark.anyio` (DEC-007). Do not use FastAPI's `TestClient`, which is deprecated with HTTPX.
 - The limitations of this approach are in `docs/test-strategy.md`.
+
+### End-to-end tests
+
+The approach is in `docs/decisions.md` (DEC-009), and the installation in `README.md`.
+
+- Keep them in `e2e/`, and run them separately from `tests/`. Use the `web`, `api`, `server` and
+  `add_customer` fixtures in `e2e/conftest.py`. Each test prepares its own data.
+- Do not weaken the protection of the development database, and do not use `ATTACH DATABASE`.
+- Find elements by role, label or text, use `expect()`, and never wait for a fixed time.
+- Prefer real responses. Put the tests that simulate or delay them in `test_simulated_responses.py`.
+- Install browsers only in `.venv/ms-playwright`, with `PLAYWRIGHT_BROWSERS_PATH`.
+- Run them after changing the web interface or the API that it uses, and update the tests with it.
 
 ### Database
 

@@ -244,8 +244,8 @@ Known limitations:
 - Records cannot be edited or deleted, and lists are not divided into pages.
 - The order customer selector contains every customer, without a search.
 - A value that the interface does not know, such as a future status, is shown without a translation.
-- Its behavior in the browser has no automated tests yet
-  ([test strategy](test-strategy.md#web-interface-validation)).
+- Its [end-to-end tests](test-strategy.md#web-interface-validation) only use Chromium, and do not run in
+  GitHub Actions.
 
 ### Preliminary directory structure
 
@@ -262,9 +262,13 @@ servihome-fsm/
 │   ├── core/           Shared application code: database engine and sessions
 │   ├── static/         Frontend: index.html, css/, js/ and images/
 │   └── main.py         Application entry point
-├── tests/              Automated tests
+├── tests/              Unit, integration, database and API tests
+├── e2e/                End-to-end tests with a browser
 ├── migrations/         Alembic environment, with the migrations in versions/
 ├── alembic.ini         Alembic configuration
+├── pytest.ini          Pytest configuration for tests/. e2e/ has its own
+├── requirements.txt    Pinned dependencies
+├── requirements-e2e.txt  Additional ones for the end-to-end tests
 └── docs/               Project documentation, with the approved mockup in design/
 ```
 

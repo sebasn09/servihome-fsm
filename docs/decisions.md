@@ -14,6 +14,7 @@ Log of approved project and architectural decisions.
 | [DEC-006](#dec-006-database-conventions) | 2026-12-19 | Database conventions | Sebastián (Lead Engineer) |
 | [DEC-007](#dec-007-api-testing-approach) | 2026-12-19 | API testing approach | Sebastián (Lead Engineer) |
 | [DEC-008](#dec-008-service-order-creation) | 2026-12-19 | Service order creation | Sebastián (Lead Engineer). Pending customer approval |
+| [DEC-009](#dec-009-end-to-end-testing-approach) | 2026-12-22 | End-to-end testing approach | Sebastián (Lead Engineer) |
 
 ### DEC-001: Preliminary technology stack
 
@@ -206,7 +207,8 @@ the repository. The approved dependencies are:
 | HTTPX | 0.29.0 | HTTP client for the API tests |
 
 `requirements.txt` pins these versions and those of the packages that they need. Playwright, Docker
-and continuous integration are deferred to later tasks.
+and continuous integration are deferred to later tasks. Playwright was added later, in
+[DEC-009](#dec-009-end-to-end-testing-approach).
 
 **Consequences:**
 
@@ -329,6 +331,41 @@ were recorded for the other decisions.
 - If the customer requests other values or another format, existing orders may need to be updated.
 
 The implementation is described in [architecture.md](architecture.md#implemented-endpoints).
+
+### DEC-009: End-to-end testing approach
+
+- **Date:** 2026-12-22
+- **Approved by:** Sebastián (Lead Engineer)
+
+**Context:** DEC-001 selected Playwright, but its versions and use were not defined. The behavior of the web
+interface was only checked manually.
+
+**Options considered:**
+
+- **Dependencies in `requirements.txt`:** a single file, but the existing CI workflow would also install
+  them.
+- **Separate `requirements-e2e.txt`:** two files, but the existing environment and CI do not change.
+
+**Decision:**
+
+- **Versions:** `playwright` 1.66.1 and `pytest-playwright` 0.10.0, with `greenlet` 3.5.6,
+  `python-slugify` 9.2.1 and `text-unidecode` 1.3, pinned in `requirements-e2e.txt`. No existing version
+  changes.
+- **Location:** `e2e/`, with its own Pytest configuration. `python -m pytest` only runs `tests/`.
+- **Browser:** Chromium, installed in `.venv/ms-playwright`. Others can be added later.
+- **Isolation:** each test has a real Uvicorn server, a migrated SQLite database and a browser context of
+  its own. The process can only open databases in the temporary folder of the tests.
+- **Failures:** a screenshot and a trace are kept only for the tests that fail.
+
+**Consequences:**
+
+- The versions were verified on Windows with Python 3.14.10, although `pytest-playwright` does not declare
+  support for it yet.
+- The two groups of tests cannot run in the same command, because Playwright keeps an event loop running
+  that conflicts with the asynchronous tests.
+- GitHub Actions does not run the end-to-end tests. Adding them needs its own issue.
+
+The tests are described in [test-strategy.md](test-strategy.md#web-interface-validation).
 
 ## Entry template
 
