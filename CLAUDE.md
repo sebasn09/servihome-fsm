@@ -140,7 +140,7 @@ Follow the structure of the customer functionality:
 ### Authentication
 
 The approved rules are in `docs/decisions.md` (DEC-011 and DEC-012). DEC-013 has the rules of account
-management, implemented in stages.
+management, implemented in stages, and DEC-015 their transactions.
 
 - Every new endpoint with data needs a permission (DEC-012): use `dependencies=[Depends(authorize)]` in its
   router, and add its method and path to `OPERATION_PERMISSIONS` in `app/api/authorization.py`. Never use only
@@ -153,8 +153,10 @@ management, implemented in stages.
 - Add the audit record of an account change in the same transaction, with `add_event()` in
   `app/repositories/accounts.py`. Never add functions that change or delete these records.
 - Generate the migrations with an isolated database. By default, Alembic uses `servihome.db`.
-- A future role change, deactivation or reactivation must delete the sessions of the account and add its audit
-  record in the same transaction. Never put passwords, hashes, session IDs or tokens in an audit record.
+- Change accounts only inside `write_transaction()`, and call `check_session()` first when there is an actor
+  (DEC-015). Do not calculate password hashes inside it.
+- Any change of role or state must delete the sessions of the account and add its audit record in the same
+  transaction. Never put passwords, hashes, session IDs or tokens in an audit record.
 - Never write passwords, tokens or their hashes in responses, logs, errors or the browser storage.
 - Never create default accounts. Create accounts and reset passwords only through `app/services/auth.py`.
 - Do not change the scrypt parameters, times or limits without approval. Keep the previous parameters in

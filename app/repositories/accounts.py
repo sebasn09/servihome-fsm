@@ -32,6 +32,20 @@ def get(session: Session, user_id: int, *, roles: Collection[str] | None) -> Row
     return session.execute(_select_accounts(roles).where(User.id == user_id)).one_or_none()
 
 
+def get_user(session: Session, user_id: int, *, roles: Collection[str] | None) -> User | None:
+    """Return a user to change it, with the same visibility as get()."""
+    query = select(User).where(User.id == user_id)
+    if roles is not None:
+        query = query.where(User.role.in_(roles))
+    return session.scalars(query).one_or_none()
+
+
+def exists_another_active(session: Session, user_id: int, *, role: str) -> bool:
+    """Whether another active account has that role."""
+    query = select(User.id).where(User.role == role, User.is_active, User.id != user_id)
+    return session.scalars(query.limit(1)).first() is not None
+
+
 def _select_accounts(roles: Collection[str] | None) -> Select:
     # The columns are chosen one by one, so the password hash is never read.
     query = select(

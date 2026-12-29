@@ -488,3 +488,74 @@ def test_creation_before_the_migration(
     assert "not updated" in output.err
     assert "already in use" not in output.err
     assert count_records(engine, "users", "user_credentials") == [0, 0]
+
+
+@pytest.mark.parametrize("command", ["create-admin", "create-operator"])
+def test_reset_is_recorded_once(run: Run, engine: Engine, command: str) -> None:
+    """TC-016-64: a reset adds one audit record without an actor, and a rejected one adds none."""
+    old, new = new_password(), new_password()
+    run(command, "Ana Ficticia", "ana.ficticia", hidden=(old, old))
+
+    assert run("reset-password", "ana.ficticia", hidden=(new, new)) == 0
+
+    user_id, password_hash = saved_credential(engine, "ana.ficticia")
+    with Session(engine) as session:
+        records = session.scalars(select(AccountEvent).order_by(AccountEvent.id)).all()
+        assert [(item.actor_id, item.account_id, item.action) for item in records] == [
+            (None, user_id, "created"),
+            (None, user_id, "password_reset"),
+        ]
+        saved = str(session.execute(text("SELECT * FROM account_events")).all())
+    for value in (old, new, password_hash):
+        assert value not in saved
+
+    assert run("reset-password", "otra.ficticia", hidden=(old, old)) == 1
+    assert run("reset-password", "ana.ficticia", hidden=("short", "short")) == 1
+    assert count_records(engine, "account_events") == [2]
+    assert saved_credential(engine, "ana.ficticia") == (user_id, password_hash)
+
+
+def test_failed_audit_undoes_the_reset(run: Run, engine: Engine) -> None:
+    """TC-016-65: without its audit record, a reset changes neither the password nor the sessions."""
+    old, new = new_password(), new_password()
+    run("create-admin", "Ana Ficticia", "ana.ficticia", hidden=(old, old))
+    before = saved_credential(engine, "ana.ficticia")
+    add_sessions(engine, before[0], "ana-1")
+
+    def fail(_connection, cursor, sql, *_) -> None:
+        if sql.startswith("INSERT INTO account_events"):
+            cursor.execute("INSERT INTO missing_table VALUES (1)")
+
+    event.listen(engine, "before_cursor_execute", fail)
+    try:
+        assert run("reset-password", "ana.ficticia", hidden=(new, new)) == 1
+    finally:
+        event.remove(engine, "before_cursor_execute", fail)
+
+    assert saved_credential(engine, "ana.ficticia") == before
+    assert count_records(engine, "user_sessions", "account_events") == [1, 1]
+    assert run("reset-password", "ana.ficticia", hidden=(new, new)) == 0
+
+
+def test_busy_database_is_explained(
+    run: Run, engine: Engine, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """TC-016-66: a reset that cannot lock the database changes nothing, and explains the reason."""
+    old, new = new_password(), new_password()
+    run("create-admin", "Ana Ficticia", "ana.ficticia", hidden=(old, old))
+    before = saved_credential(engine, "ana.ficticia")
+
+    def do_not_wait(connection, _record, _proxy) -> None:
+        connection.execute("PRAGMA busy_timeout = 0")
+
+    event.listen(engine, "checkout", do_not_wait)
+    try:
+        with Session(engine) as other, other.begin():
+            other.execute(text("BEGIN IMMEDIATE"))
+            assert run("reset-password", "ana.ficticia", hidden=(new, new)) == 1
+    finally:
+        event.remove(engine, "checkout", do_not_wait)
+
+    assert "The database is busy. Nothing was changed." in capsys.readouterr().err
+    assert saved_credential(engine, "ana.ficticia") == before
+    assert run("reset-password", "ana.ficticia", hidden=(new, new)) == 0

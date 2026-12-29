@@ -20,6 +20,8 @@ class Permission(StrEnum):
     # Which accounts each role can see is in visible_account_roles().
     CONSULT_ACCOUNTS = "accounts.consult"
     CREATE_ACCOUNTS = "accounts.create"
+    CHANGE_ACCOUNT_STATE = "accounts.change_state"
+    CHANGE_ACCOUNT_ROLE = "accounts.change_role"
 
 
 PERMISSIONS: Mapping[Role, frozenset[Permission]] = {
@@ -31,6 +33,8 @@ PERMISSIONS: Mapping[Role, frozenset[Permission]] = {
             Permission.CONSULT_ALL_ORDERS,
             Permission.CONSULT_ACCOUNTS,
             Permission.CREATE_ACCOUNTS,
+            Permission.CHANGE_ACCOUNT_STATE,
+            Permission.CHANGE_ACCOUNT_ROLE,
         }
     ),
     Role.ADMINISTRATIVE_OPERATOR: frozenset(
@@ -41,6 +45,7 @@ PERMISSIONS: Mapping[Role, frozenset[Permission]] = {
             Permission.CONSULT_ALL_ORDERS,
             Permission.CONSULT_ACCOUNTS,
             Permission.CREATE_ACCOUNTS,
+            Permission.CHANGE_ACCOUNT_STATE,
         }
     ),
     # Access to their own orders needs a check of each order, which does not exist yet.

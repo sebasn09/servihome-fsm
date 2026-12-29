@@ -21,6 +21,15 @@ def get_credential(session: Session, username: str) -> UserCredential | None:
     ).one_or_none()
 
 
+def replace_password_hash(session: Session, user_id: int, password_hash: str) -> None:
+    """Change the hash of a user, if they have credentials."""
+    session.execute(
+        update(UserCredential)
+        .where(UserCredential.user_id == user_id)
+        .values(password_hash=password_hash)
+    )
+
+
 def delete_user_sessions(session: Session, user_id: int) -> None:
     session.execute(delete(UserSession).where(UserSession.user_id == user_id))
 

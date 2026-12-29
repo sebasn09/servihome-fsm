@@ -225,8 +225,10 @@ checks](#authentication-and-sessions).
 | `POST /users` | Create an active technician with `name` | 201 with the account, 422 if the input is not valid |
 | `GET /users` | List the accounts that the user can see, ordered by ID | 200 with a list, which can be empty |
 | `GET /users/{user_id}` | Return one account | 200, 404 if it does not exist or the user cannot see it, 422 if the ID is not a 64-bit integer |
+| `PUT /users/{user_id}/state` | Deactivate or reactivate an account with `is_active` | 200 with the account, also if nothing changes. 404, 409, 422 or 503 |
+| `PUT /users/{user_id}/role` | Change `role` between administrator and administrative operator. Only for administrators | The same |
 
-They implement the first stage of [DEC-013](decisions.md#dec-013-user-account-management):
+They implement the first two stages of [DEC-013](decisions.md#dec-013-user-account-management):
 
 - **Visibility:** administrators see every account. Operators only see those of field technicians, also the
   inactive ones.
@@ -234,10 +236,36 @@ They implement the first stage of [DEC-013](decisions.md#dec-013-user-account-ma
   field, such as `role`, is rejected with 422.
 - **Output:** `id`, `name`, `role`, `is_active`, `username`, `created_at` and `updated_at`. `username` is null
   for the accounts without credentials. The password hash is never read.
-- **Transactions:** the account and its audit record are saved together, or neither of them is.
+- **Rejected changes:** the 409 is for the own account, the role of an account that is not administrative, and
+  the last active administrator. Its `detail` explains the reason.
+- **Effects of a change:** both changes delete the sessions of the account. A change of state also replaces the
+  password hash with one that matches no password. A change of role keeps the state and the password, also in an
+  inactive account. Repeating the current value changes nothing.
+- **Transactions:** an account, its credentials, its sessions and the audit record are saved together, or none
+  of them is. The details are in [account changes](#account-changes).
 - **Repeated names:** two technicians can have the same name. Accepted for this increment.
-- **Database without the third migration:** accounts can be consulted, but creating one fails and saves
-  nothing. The same happens with `create-admin` and `create-operator`.
+- **Database without the third migration:** accounts can be consulted, but creating or changing one fails and
+  saves nothing. The same happens with the three local commands.
+
+#### Account changes
+
+Creating a technician, changing an account and `reset-password` use `write_transaction()` in
+`app/core/database.py` ([DEC-015](decisions.md#dec-015-locked-transactions-for-account-changes)):
+
+1. Lock the database for writing with `BEGIN IMMEDIATE`. Other writes wait, and reads continue.
+2. Check again that the session of the actor is active. If it ended, return 401. The local command has no actor.
+3. Read the account, and check the rules.
+4. Save the change, delete the sessions and add the audit record.
+5. Commit. An error in any step undoes everything.
+
+The first step matters because the Python driver only starts a normal transaction at its first write. Two
+administrators could deactivate each other at the same time: both would read that there is another one, and none
+would remain. With the lock, the second one waits, and then finds that its session ended.
+
+If the lock cannot be obtained in about five seconds, the response is 503 with `Database busy`, and nothing is
+saved. Only `SQLITE_BUSY`, in all its types, is converted
+([DEC-015](decisions.md#dec-015-locked-transactions-for-account-changes)). Any other database error is still a
+500.
 
 ### Web interface
 
@@ -545,9 +573,8 @@ Audit entries for service orders. The history is append-only through the applica
 #### account_events
 
 Audit records of the changes of accounts, separately from `order_history`. The columns and rules are in
-[DEC-013](decisions.md#dec-013-user-account-management). Only the creation of accounts is recorded for now,
-from the API and from the local commands. The other actions are already allowed values, for the next stages of
-Issue #47.
+[DEC-013](decisions.md#dec-013-user-account-management). The API and the local commands record every action in
+the same transaction as the change.
 
 ### Physical implementation
 
@@ -721,14 +748,21 @@ and `X-Frame-Options: DENY`. All these except the page and its files also have `
 
 - **Local mode without encryption:** it is only for the same computer. Its cookie is not `Secure`.
 - **Same access for both administrative roles:** an operator can do the same as an administrator in the
-  application, except consulting the accounts that are not of technicians. The other roles cannot sign in.
-- **Account management:** accounts can only be consulted, and those of technicians created, through the API.
-  They cannot be edited or deactivated, and users cannot change their own password. There is no second
-  authentication factor. Creating accounts and resetting passwords with local commands is temporary
+  application, except consulting or changing the accounts that are not of technicians. The other roles cannot
+  sign in.
+- **Account management:** it is only in the API, without a screen yet. Names cannot be edited, and users
+  cannot change their own password. A reactivated administrative account needs `reset-password`. There is no
+  second authentication factor. Creating accounts and resetting passwords with local commands is temporary
   ([DEC-013](decisions.md#dec-013-user-account-management)).
 - **Account IDs:** they are consecutive, so an operator can notice gaps and suppose that other accounts exist,
   but not whose they are. Accepted for this increment.
-- **Password reset:** it is not in the audit records yet. It ends the open sessions, but the account stays
+- **Loss of access during a request:** only the account changes check the session again before saving. A
+  request to register a customer or create an order can still finish if the access ends after it was accepted.
+- **Busy database:** only the transactions of the account changes return 503. The other writes, such as
+  customers, orders, sign-in and the activity of a session, return 500 and save nothing. The activity is saved
+  before an account change, at most once a minute, so that request can also return 500. It is a [deployment
+  prerequisite](#deployment-prerequisites).
+- **Password reset:** it ends the open sessions, but the account stays
   active. It is not a way to deactivate it.
 - **Changes made directly in the database:** a new role or state applies to the next request, but the sessions
   are not deleted. If the account is reactivated, or gets its previous role again, a session that has not
@@ -764,9 +798,11 @@ Before any deployment:
 4. **Processes:** use only one, or approve a shared storage for the attempt limits.
 5. **Memory:** reserve 256 MiB for two password checks at the same time.
 6. **Database:** SQLite is not selected for operational use. Define the file permissions, the protected
-   backups and how long they are kept.
+   backups and how long they are kept. Return the same controlled response in every endpoint when the database
+   is busy, because now some of them return 500, and review the messages of the web interface.
 7. **Permissions:** get the customer's approval of the permission matrix (OQ-06). Before giving access to
-   technicians, limit it to their own orders. Implement account deactivation, which must delete the sessions.
+   technicians, limit it to their own orders. Account deactivation already deletes the sessions, but only
+   exists in the API.
 8. **Monitoring:** decide which access events are recorded, and how personal data is kept out of the logs.
 9. **Data:** only fictional data is used until the customer approves the system and its privacy conditions
    (NFR-006).

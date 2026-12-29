@@ -479,9 +479,8 @@ The authentication and account recovery mechanisms are defined internally in
 [DEC-011](decisions.md#dec-011-authentication-and-sessions) and
 [DEC-012](decisions.md#dec-012-role-based-authorization), only for administrators and administrative
 operators. Who can manage each account is defined internally in
-[DEC-013](decisions.md#dec-013-user-account-management) and BR-027 to BR-033. It also defines the
-credentials after a reactivation, and the record of account changes. For now, only
-consulting accounts and creating technicians are implemented, in the API.
+[DEC-013](decisions.md#dec-013-user-account-management) and BR-027 to BR-033. It also defines the credentials
+after a reactivation, and the record of account changes. The API implements them. There is no screen yet.
 
 **Acceptance criteria:**
 

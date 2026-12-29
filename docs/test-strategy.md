@@ -68,17 +68,24 @@ the main paths of the critical workflows, because they are slower and need more 
 | **Failed registration** | TC-018-13 | Integration and database | NFR-004: nothing is saved when a registration fails |
 | **Administrator commands** | TC-016-01 to TC-016-13 | Integration and database | Creation, password reset and the end of its sessions in one transaction, rejected data, and a password that is never visible |
 | **Sign-in and sessions** | TC-016-14 to TC-016-28 | API | Sign-in, cookie, the same response for every rejection, both time limits, sign-out, and changes in the account before or during the sign-in |
-| **Permissions of each role** | TC-011-01 to TC-011-08 | API | The approved matrix in the nine operations with data. Every operation has a permission and really enforces it, and one that is not declared is rejected. Rejections reveal and save nothing |
+| **Permissions of each role** | TC-011-01 to TC-011-08 | API | The approved matrix in the eleven operations with data. Every operation has a permission and really enforces it, and one that is not declared is rejected. Rejections reveal and save nothing |
 | **Operators and role changes** | TC-016-38 to TC-016-43 | API | Sign-in and work of an operator, other roles, and role changes before, during and after the sign-in |
 | **Operator commands** | TC-016-44 to TC-016-48 | Integration and database | Creation, rejected data, and a reset that does not change the state or the role |
 | **Account consultation** | TC-016-49 to TC-016-52, TC-016-59 | API | What each role sees, the same response for a hidden account and a missing one, and responses and records without secrets |
 | **Technician creation** | TC-016-53 to TC-016-58, TC-016-63 | API | One account without credentials and one audit record in each creation. Rejected data, a failed audit, an account that cannot be read or a database without the migration save nothing |
 | **Audit of the commands** | TC-016-60 to TC-016-62 | Integration and database | One record without an actor in each creation. A failed audit or a missing table saves nothing, and is not explained as a repeated username |
+| **Audit of the password reset** | TC-016-64 to TC-016-66 | Integration and database | One record without an actor in each reset. A failed audit or a busy database changes nothing |
+| **Changes of state and role** | TC-016-67 to TC-016-74 | API | What each role can change, credentials and sessions after each change, inactive accounts, repeated changes that keep every value, and rejections that save nothing |
+| **Orders of a deactivated technician** | TC-016-75 | API | BR-031: the orders and their history do not change |
+| **Failed account changes** | TC-016-76, TC-016-77 | API, integration and database | A failure in any step undoes all of them, and the connection still works. The last active administrator is protected |
+| **Simultaneous account changes** | TC-016-78 to TC-016-82 | API, integration and database | Deterministic: each test controls when the operations meet, and TC-016-79, TC-016-81 and TC-016-82 prove with another connection that the lock exists. An actor who loses access changes nothing, an active administrator always remains, and a password set before a change of state stops working. TC-016-80 is only a load test, because it does not control the order of its threads |
+| **Busy database** | TC-016-83, TC-016-84 | API, integration and database | 503 without saving anything, when another write prevents the start or a reading prevents the commit. The connections still work |
 | **Attempt limits** | TC-016-29 to TC-016-37 | Unit, API | Limits for each username and address, the wait, attempts at the same time, and the maximum capacity |
 | **Passwords** | TC-N001-01 to TC-N001-16 | Unit | scrypt parameters, damaged or oversized hashes, length, Unicode, the weak password list and patterns |
 | **Protection of secrets** | TC-N001-17 to TC-N001-19 | API, integration and database | Passwords and tokens are not in the responses, the log, the database file or its errors |
 | **Access without a session** | TC-N001-20, TC-N001-21 | API | Every endpoint that is not public returns 401. Malformed JSON returns 422, and nothing is saved |
 | **Request security** | TC-N001-22 to TC-N001-35 | API | Origin, host, other computers, proxy headers, response headers, HTTPS mode and its configuration |
+| **API documentation** | TC-API-001 to TC-API-003 | API | The documented 422 and 503 have the same structure as the real responses, also in new account endpoints |
 | **Web interface files** | TC-WEB-001 to TC-WEB-005 | API, static check of the files | The page and every file that it uses are served with the right type, files outside `app/static/` are not, the code has no external addresses or HTML insertion, and the API routes are preserved |
 
 The database and API tests apply the migrations to their own temporary SQLite file inside `tests/`,
@@ -128,20 +135,9 @@ Passing these tests does not mean that the customer has approved the criteria. T
 
 ### Planned coverage for account management
 
-Issue #47 implements [DEC-013](decisions.md#dec-013-user-account-management) in stages. The first one has
-tests for the migration, and for the failed transactions and the audit of account creation ([implemented
-tests](#implemented-tests)). The other tests of this table do not exist yet.
-
-| Area | What the tests must show |
-|---|---|
-| **Failed transactions** | A failure in any step, including saving the audit record, leaves the state, role, password hash, sessions and records as they were |
-| **Credential invalidation** | The old password does not work after deactivating or reactivating, not even if it was reset while the account was inactive. A reset after reactivating allows signing in |
-| **Sessions** | Deactivating, reactivating and changing a role end all the sessions of the account. An earlier session never works again |
-| **Repeated changes** | Repeating the current state keeps the password and the sessions, and adds no record |
-| **Audit consistency** | Each change adds exactly one record, with the right actor, account, action and time. Rejected changes add none. The local commands leave the actor empty |
-| **Audit content** | The records have no passwords, hashes, session IDs or tokens. The application has no operation that edits or deletes them |
-| **Simultaneous changes** | Two requests cannot leave the application without an active administrator |
-| **Migration** | It keeps the existing data, and matches the models. Tested only with temporary databases |
+The API part of [DEC-013](decisions.md#dec-013-user-account-management) has its tests in the
+[implemented tests](#implemented-tests): transactions, credentials, sessions, audit, simultaneous changes and
+migration. The tests of the "Usuarios" section do not exist yet. They are part of the third stage of Issue #47.
 
 ### Authentication coverage
 
@@ -153,15 +149,15 @@ mean that the customer has approved the criteria.
 |---|---|---|
 | AC-011-1 | Partial. The role decides the access, but technicians have none yet | TC-011-05 |
 | AC-011-2 | Not covered. Technicians have no access to their orders yet | None |
-| AC-011-3 | Covered for the nine current operations | TC-011-02 to TC-011-07 |
-| AC-011-4 | Partial. The nine current operations follow DEC-012 and DEC-013. The final matrix is pending (OQ-06) | TC-011-05, TC-011-06 |
+| AC-011-3 | Covered for the eleven current operations | TC-011-02 to TC-011-07 |
+| AC-011-4 | Partial. The eleven current operations follow DEC-012 and DEC-013. The final matrix is pending (OQ-06) | TC-011-05, TC-011-06 |
 | AC-016-1 | Partial. Only for administrators and administrative operators | TC-016-14, TC-016-38, TC-E2E-23, TC-E2E-45 |
 | AC-016-2, AC-016-9 | Covered | TC-016-16, TC-E2E-25 |
 | AC-016-3 | Covered | TC-016-22, TC-E2E-28 |
 | AC-016-4 | Covered. The test includes every endpoint, also future ones | TC-N001-20 |
-| AC-016-5, AC-016-6 | Partial. Only consulting accounts and creating technicians | TC-016-49 to TC-016-56, TC-011-05 |
+| AC-016-5, AC-016-6 | Partial. Covered in the API for DEC-013. The final matrix is pending (OQ-06), and there is no screen yet | TC-016-49 to TC-016-56, TC-016-67 to TC-016-74, TC-011-05 |
 | AC-016-8 | Partial. Only for the administrative roles | TC-011-05, TC-E2E-45 |
-| AC-016-7, BR-030 | Covered. The test changes the account in the database, because the application cannot | TC-016-16, TC-016-25, TC-016-27 |
+| AC-016-7, BR-030 | Covered | TC-016-16, TC-016-25, TC-016-27, TC-016-67, TC-016-71 |
 | AC-N001-1 | Covered | TC-016-01, TC-N001-18 |
 | AC-N001-2 | Not automated. Checked in the review of each change | None |
 | AC-N001-3 | Covered for the current operations | TC-N001-20, TC-011-02, TC-011-07 |

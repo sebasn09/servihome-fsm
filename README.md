@@ -184,8 +184,8 @@ without changing anything.
 | Create an administrative operator | `.venv\Scripts\python.exe -m app.cli create-operator` |
 | Change the password of either of them | `.venv\Scripts\python.exe -m app.cli reset-password` |
 
-Creating accounts needs the latest migration, because each creation is recorded. If the database does not have
-it, the command explains that it is not updated, and saves nothing.
+Creating accounts and changing passwords need the latest migration, because each change is recorded. If the
+database does not have it, the command explains that it is not updated, and saves nothing.
 
 Both roles can register and consult customers and service orders. Field technicians cannot sign in yet.
 
@@ -201,10 +201,12 @@ The commands ask for the information. The password is never shown, and has to be
 
 Do not write passwords in commands, files or issues.
 
-`reset-password` changes the password and ends all the open sessions of that user. **It does not deactivate the
-account**: whoever knows the new password can sign in. The application cannot deactivate accounts or change
-their role yet. Do not change them directly in the database: the open sessions would not be deleted, and could
-work again later. See the [security limitations](docs/architecture.md#security-limitations).
+`reset-password` changes the password and ends all the open sessions of that user. **It does not deactivate
+the account**: whoever knows the new password can sign in. To deactivate an account or change its role, use
+the [account endpoints](docs/architecture.md#accounts), which do not have a screen yet. After a reactivation,
+`reset-password` is needed. Do not change accounts directly in the database: the open sessions would not be
+deleted, and could work again later. See the [security
+limitations](docs/architecture.md#security-limitations).
 
 ### Use the web interface
 
