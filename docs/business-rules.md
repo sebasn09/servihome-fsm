@@ -156,7 +156,7 @@ assigned to that technician. "TBD" means that no rule or requirement defines the
 
 Only a part of it is implemented: creating and consulting orders, and registering and consulting customers,
 for the two administrative roles ([DEC-012](decisions.md#dec-012-role-based-authorization)), and managing
-accounts, in the API ([DEC-013](decisions.md#dec-013-user-account-management)). Field technicians cannot sign
+accounts ([DEC-013](decisions.md#dec-013-user-account-management)). Field technicians cannot sign
 in yet. The other rows are not implemented.
 
 | Action | Administrator | Administrative operator | Field technician | Basis |

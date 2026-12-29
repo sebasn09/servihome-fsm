@@ -570,6 +570,11 @@ either of them yet.
 - Assignment, account management and the access of technicians have no permissions in the code until their
   operations exist.
 
+**Update of 2026-12-29:** Issue #47 implements account management with its own permissions
+([DEC-013](#dec-013-user-account-management)), so the two administrative roles are different now. The mandatory
+rule is implemented: a change of role or state deletes the sessions in the same transaction. The interface still
+does not receive the role, because its actions depend on the account that is shown.
+
 The implementation is in [architecture.md](architecture.md#authorization).
 
 ### DEC-013: User account management

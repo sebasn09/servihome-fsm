@@ -9,9 +9,13 @@ Decisions marked as internal were taken by the team. The customer has not approv
 
 Sprint 2 is in progress. It delivers increment 2 of the [implementation
 sequence](docs/mvp-scope.md#implementation-sequence), access and accounts. Authentication and permissions are
-finished. Account management ([DEC-013](docs/decisions.md#dec-013-user-account-management)) is being
-implemented in Issue #47, in four stages. The Lead Engineer approved Stages 1, 2 and 3 on 2026-12-29. Stage 4
-is not authorized yet.
+finished. Account management ([DEC-013](docs/decisions.md#dec-013-user-account-management)) is
+implemented in Issue #47. The Lead Engineer approved its four stages on 2026-12-29. The pull request #48 is a
+draft and is not merged.
+
+**Acceptance criteria of Issue #47:** the 21 are met, checked internally on 2026-12-29 with both test suites,
+the GitHub Actions run of the pull request and the visual review of the Lead Engineer. This is not an approval
+of the customer.
 
 ## Sprints
 
@@ -74,12 +78,12 @@ See [architecture.md](docs/architecture.md).
 
 Issue #45 only changed documentation. There are no releases.
 
-**In progress, Issue #47.** In the API, Stages 1 and 2: audit table `account_events` with its migration,
-list and detail of accounts, creation of technicians without credentials, deactivation, reactivation and role
-changes. Every change, also with the local commands, adds its audit record. Simultaneous changes are protected
-([DEC-015](docs/decisions.md#dec-015-locked-transactions-for-account-changes)). The
-[limitations](docs/architecture.md#accounts) are documented. In the web interface, Stage 3: the "Usuarios"
-section, with a confirmation before each change ([details](docs/architecture.md#web-interface)).
+**Implemented in Issue #47, not merged yet (pull request #48).** In the API, audit table `account_events` with
+its migration, list and detail of accounts, creation of technicians without credentials, deactivation,
+reactivation and role changes. Every change, also with the local commands, adds its audit record. Simultaneous
+changes are protected ([DEC-015](docs/decisions.md#dec-015-locked-transactions-for-account-changes)). The
+[limitations](docs/architecture.md#accounts) are documented. In the web interface, the "Usuarios" section,
+with a confirmation before each change ([details](docs/architecture.md#web-interface)).
 
 ## MVP progress
 
@@ -89,15 +93,16 @@ Of the 13 functions in the [MVP scope](docs/mvp-scope.md#included-in-the-mvp), 2
 | State | Functions |
 |---|---|
 | **Complete** | Customer registration and lookup. Unique order identifiers |
-| **Partial** | Order creation, without scheduling. Authentication and roles, with account management in progress and without technician access. Web interface, only for administrative users |
+| **Partial** | Order creation, without scheduling. Authentication and roles, with account management not merged yet, and without technician access. Web interface, only for administrative users |
 | **Not started** | Duplicate warnings, technician assignment, status tracking, scheduling conflicts, order history, completion notes, order modification and Excel export |
 
 ## Latest verified tests
 
 | Where | Date | Commit | Result |
 |---|---|---|---|
-| GitHub Actions, run 52598961115 | 2026-12-29 | `321ddc5` | 474 Python tests and 78 end-to-end tests passed |
-| Local, with warnings as errors | 2026-12-29 | Stage 3 of Issue #47 | 673 Python tests and 137 end-to-end tests passed |
+| GitHub Actions, `main`, run 52598961115 | 2026-12-29 | `321ddc5` | 474 Python tests and 78 end-to-end tests passed |
+| GitHub Actions, pull request #48, run 52635292942 | 2026-12-29 | `0b94b6d`, Stage 3 | 673 Python tests and 137 end-to-end tests passed |
+| Local, with warnings as errors | 2026-12-29 | Stage 4 of Issue #47 | 673 Python tests and 137 end-to-end tests passed |
 
 **Manual check, reported by the Lead Engineer on 2026-12-29:** the accounts of Carlos and Laura were created
 manually with the local commands in PowerShell, and signing in through the web portal worked. The team did not
@@ -110,7 +115,7 @@ There are no known defects. What was not tested is in
 
 | Topic | Blocks | Who decides |
 |---|---|---|
-| Authorization of Stage 4 of Issue #47 | Account management | Lead Engineer |
+| Merge of the pull request #48 | Closure of Issue #47 and Sprint 2 | Lead Engineer |
 | Running the migration `f03e45b68996` on the development database | Creating or changing accounts in that database, also with the three local commands | Lead Engineer, with a separate approval |
 | Relevant modifications and access to the history (OQ-15, BQ-07) | Order history | Lead Engineer |
 | Whether to record who creates an order, and who continues after a duplicate warning (BQ-07) | Start of Sprint 3 | Lead Engineer |
@@ -144,13 +149,14 @@ The functionality deferred from the MVP is in [mvp-scope.md](docs/mvp-scope.md#d
 
 ## Next task
 
-1. Finish Sprint 2 with Issue #47, with a review after each stage:
+1. Finish Sprint 2 with Issue #47:
    1. Audit table and its migration, permissions, list, details and creation of technicians in the API.
       **Completed and approved.**
    2. Deactivation, reactivation, role changes and the audit of password resets, with their
       [regression tests](docs/test-strategy.md#implemented-tests). **Completed and approved.**
    3. "Usuarios" section and its browser tests. **Completed and approved.**
-   4. Documentation, both complete suites and final checks.
+   4. Documentation, both complete suites and final checks. **Completed and approved.**
+   5. Merge of the pull request #48, by the Lead Engineer.
 2. Start Sprint 3: duplicate warnings (FR-003), the first high priority of the customer.
 
 Before changing the schema of the development database, make a new

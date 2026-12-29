@@ -3,8 +3,8 @@
 **Status:** Preliminary strategy for the initial MVP. The [implemented tests](#implemented-tests) cover the
 health check, the database foundation, customer registration and lookup (FR-018), [part of the service order
 requirements](#service-order-coverage), [authentication and permissions for the administrative
-roles](#authentication-coverage), and the [web interface](#web-interface-validation). No other requirement is
-covered yet.
+roles](#authentication-coverage), [account management](#coverage-of-account-management), and the [web
+interface](#web-interface-validation). No other requirement is covered yet.
 
 ## Objectives
 

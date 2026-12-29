@@ -140,7 +140,7 @@ Follow the structure of the customer functionality:
 ### Authentication
 
 The approved rules are in `docs/decisions.md` (DEC-011 and DEC-012). DEC-013 has the rules of account
-management, implemented in stages, and DEC-015 their transactions.
+management, and DEC-015 their transactions.
 
 - Every new endpoint with data needs a permission (DEC-012): use `dependencies=[Depends(authorize)]` in its
   router, and add its method and path to `OPERATION_PERMISSIONS` in `app/api/authorization.py`. Never use only

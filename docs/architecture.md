@@ -228,7 +228,7 @@ checks](#authentication-and-sessions).
 | `PUT /users/{user_id}/state` | Deactivate or reactivate an account with `is_active` | 200 with the account, also if nothing changes. 404, 409, 422 or 503 |
 | `PUT /users/{user_id}/role` | Change `role` between administrator and administrative operator. Only for administrators | The same |
 
-They implement the first two stages of [DEC-013](decisions.md#dec-013-user-account-management):
+They implement [DEC-013](decisions.md#dec-013-user-account-management):
 
 - **Visibility:** administrators see every account. Operators only see those of field technicians, also the
   inactive ones.
@@ -787,7 +787,7 @@ and `X-Frame-Options: DENY`. All these except the page and its files also have `
 - **Same access for both administrative roles:** an operator can do the same as an administrator in the
   application, except consulting or changing the accounts that are not of technicians. The other roles cannot
   sign in.
-- **Account management:** it is only in the API, without a screen yet. Names cannot be edited, and users
+- **Account management:** names cannot be edited, and users
   cannot change their own password. A reactivated administrative account needs `reset-password`. There is no
   second authentication factor. Creating accounts and resetting passwords with local commands is temporary
   ([DEC-013](decisions.md#dec-013-user-account-management)).

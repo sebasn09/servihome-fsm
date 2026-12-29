@@ -5,7 +5,7 @@
 | **Project ID** | PRJ-001 |
 | **Repository** | `servihome-fsm` |
 | **Developed by** | Peter Lab |
-| **Status** | Sprint 2 in progress: customers and basic service orders can be registered and consulted in a local web interface, after signing in as an administrator or administrative operator. It is a prototype, not ready for production |
+| **Status** | Sprint 2 in progress: customers and basic service orders can be registered and consulted, and user accounts can be managed, in a local web interface, after signing in as an administrator or administrative operator. It is a prototype, not ready for production |
 
 ServiHome FSM is a field service management system. It is based on a **simulated customer
 engagement**, with the goal of building a real, functional software product for learning and
@@ -187,7 +187,8 @@ without changing anything.
 Creating accounts and changing passwords need the latest migration, because each change is recorded. If the
 database does not have it, the command explains that it is not updated, and saves nothing.
 
-Both roles can register and consult customers and service orders. Field technicians cannot sign in yet.
+Both roles can register and consult customers and service orders, and manage the accounts of technicians. Only
+administrators can manage the other accounts. Field technicians cannot sign in yet.
 
 These commands are a temporary solution for the prototype, because they need access to the computer
 ([DEC-013](docs/decisions.md#dec-013-user-account-management)).
