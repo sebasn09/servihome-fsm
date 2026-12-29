@@ -9,6 +9,7 @@ from app.api.dependencies import (
     not_authenticated,
 )
 from app.schemas.auth import Login, SessionRead
+from app.schemas.error import ErrorRead
 from app.services import auth
 from app.services.login_limits import LoginLimits, TooManyAttemptsError
 
@@ -20,6 +21,10 @@ router = APIRouter(prefix="/auth", tags=["auth"])
     response_model=SessionRead,
     responses={
         status.HTTP_401_UNAUTHORIZED: {"description": "Invalid credentials"},
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "description": "Invalid request",
+            "model": ErrorRead,
+        },
         status.HTTP_429_TOO_MANY_REQUESTS: {"description": "Too many attempts"},
     },
 )

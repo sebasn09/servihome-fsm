@@ -42,7 +42,7 @@ let endTime = Infinity;
 let checking = false;
 let retry;
 
-/** @param {() => void} showData Called once, only if there is an active session. */
+/** @param {(user: object) => void} showData Called once, only if there is an active session. */
 export async function startSession(showData) {
   if (isSignOutPending()) {
     showSignOutPending("No se ha confirmado el cierre de la sesión anterior.");
@@ -75,7 +75,7 @@ export async function startSession(showData) {
   user.hidden = false;
   navigation.hidden = false;
   waitForEnd(session.expires_in);
-  showData();
+  showData(session.user);
 }
 
 /** Remove the data from the page. It cannot be undone without loading the page again. */

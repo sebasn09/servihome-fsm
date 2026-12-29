@@ -80,9 +80,9 @@ function rejectedFields(data) {
     .map((error) => ({ field: String(error.loc[1]), type: String(error.type) }));
 }
 
-function json(body) {
+function json(body, method = "POST") {
   return {
-    method: "POST",
+    method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   };
@@ -130,6 +130,26 @@ export function getOrder(id, signal) {
 
 export function createOrder(order) {
   return post("/orders", order);
+}
+
+export function listAccounts(signal) {
+  return request("/users", { signal });
+}
+
+export function getAccount(id, signal) {
+  return request(`/users/${encodeURIComponent(id)}`, { signal });
+}
+
+export function createTechnician(technician) {
+  return post("/users", technician);
+}
+
+export function changeAccountState(id, isActive) {
+  return request(`/users/${encodeURIComponent(id)}/state`, json({ is_active: isActive }, "PUT"));
+}
+
+export function changeAccountRole(id, role) {
+  return request(`/users/${encodeURIComponent(id)}/role`, json({ role }, "PUT"));
 }
 
 /** Keeps only the last of several requests, so that an old response never replaces a newer one. */

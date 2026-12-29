@@ -3,8 +3,8 @@
 **Status:** Preliminary strategy for the initial MVP. The [implemented tests](#implemented-tests) cover the
 health check, the database foundation, customer registration and lookup (FR-018), [part of the service order
 requirements](#service-order-coverage), [authentication and permissions for the administrative
-roles](#authentication-coverage), and the [web interface](#web-interface-validation). No other requirement is
-covered yet.
+roles](#authentication-coverage), [account management](#coverage-of-account-management), and the [web
+interface](#web-interface-validation). No other requirement is covered yet.
 
 ## Objectives
 
@@ -53,6 +53,8 @@ the main paths of the critical workflows, because they are slower and need more 
 | **Foreign keys** | TC-DB-003, TC-DB-008, TC-DB-009 | Integration and database | Invalid references and the deletion of a referenced user are rejected, and every connection enforces foreign keys |
 | **Authentication migration** | TC-DB-016 | Integration and database | The existing data is the same after upgrading and downgrading, and existing users have no credentials |
 | **Username restrictions** | TC-DB-017 to TC-DB-019 | Integration and database | Characters, length and uniqueness, also without the application. A NUL character cannot hide other text |
+| **Account events migration** | TC-DB-020 | Integration and database | With fictional users, customers, orders and history, the existing definitions, data and relationships are the same after upgrading and downgrading, and no events are invented |
+| **Account events restrictions** | TC-DB-021 to TC-DB-023 | Integration and database | Only the six approved actions, for users who exist and cannot be deleted |
 | **Order number** | TC-DB-004 | Integration and database | A repeated `order_number` is rejected |
 | **Persistence** | TC-DB-005 | Integration and database | Saved data is available from a new connection |
 | **Audit timestamps** | TC-DB-010, TC-DB-011 | Integration and database | Conversion to UTC, and rejection of values without a time zone |
@@ -66,14 +68,24 @@ the main paths of the critical workflows, because they are slower and need more 
 | **Failed registration** | TC-018-13 | Integration and database | NFR-004: nothing is saved when a registration fails |
 | **Administrator commands** | TC-016-01 to TC-016-13 | Integration and database | Creation, password reset and the end of its sessions in one transaction, rejected data, and a password that is never visible |
 | **Sign-in and sessions** | TC-016-14 to TC-016-28 | API | Sign-in, cookie, the same response for every rejection, both time limits, sign-out, and changes in the account before or during the sign-in |
-| **Permissions of each role** | TC-011-01 to TC-011-08 | API | The approved matrix in the six operations with data. Every operation has a permission and really enforces it, and one that is not declared is rejected. Rejections reveal and save nothing |
+| **Permissions of each role** | TC-011-01 to TC-011-08 | API | The approved matrix in the eleven operations with data. Every operation has a permission and really enforces it, and one that is not declared is rejected. Rejections reveal and save nothing |
 | **Operators and role changes** | TC-016-38 to TC-016-43 | API | Sign-in and work of an operator, other roles, and role changes before, during and after the sign-in |
 | **Operator commands** | TC-016-44 to TC-016-48 | Integration and database | Creation, rejected data, and a reset that does not change the state or the role |
+| **Account consultation** | TC-016-49 to TC-016-52, TC-016-59 | API | What each role sees, the same response for a hidden account and a missing one, and responses and records without secrets |
+| **Technician creation** | TC-016-53 to TC-016-58, TC-016-63 | API | One account without credentials and one audit record in each creation. Rejected data, a failed audit, an account that cannot be read or a database without the migration save nothing |
+| **Audit of the commands** | TC-016-60 to TC-016-62 | Integration and database | One record without an actor in each creation. A failed audit or a missing table saves nothing, and is not explained as a repeated username |
+| **Audit of the password reset** | TC-016-64 to TC-016-66 | Integration and database | One record without an actor in each reset. A failed audit or a busy database changes nothing |
+| **Changes of state and role** | TC-016-67 to TC-016-74 | API | What each role can change, credentials and sessions after each change, inactive accounts, repeated changes that keep every value, and rejections that save nothing |
+| **Orders of a deactivated technician** | TC-016-75 | API | BR-031: the orders and their history do not change |
+| **Failed account changes** | TC-016-76, TC-016-77 | API, integration and database | A failure in any step undoes all of them, and the connection still works. The last active administrator is protected |
+| **Simultaneous account changes** | TC-016-78 to TC-016-82 | API, integration and database | Deterministic: each test controls when the operations meet, and TC-016-79, TC-016-81 and TC-016-82 prove with another connection that the lock exists. An actor who loses access changes nothing, an active administrator always remains, and a password set before a change of state stops working. TC-016-80 is only a load test, because it does not control the order of its threads |
+| **Busy database** | TC-016-83, TC-016-84 | API, integration and database | 503 without saving anything, when another write prevents the start or a reading prevents the commit. The connections still work |
 | **Attempt limits** | TC-016-29 to TC-016-37 | Unit, API | Limits for each username and address, the wait, attempts at the same time, and the maximum capacity |
 | **Passwords** | TC-N001-01 to TC-N001-16 | Unit | scrypt parameters, damaged or oversized hashes, length, Unicode, the weak password list and patterns |
 | **Protection of secrets** | TC-N001-17 to TC-N001-19 | API, integration and database | Passwords and tokens are not in the responses, the log, the database file or its errors |
 | **Access without a session** | TC-N001-20, TC-N001-21 | API | Every endpoint that is not public returns 401. Malformed JSON returns 422, and nothing is saved |
 | **Request security** | TC-N001-22 to TC-N001-35 | API | Origin, host, other computers, proxy headers, response headers, HTTPS mode and its configuration |
+| **API documentation** | TC-API-001 to TC-API-003 | API | The documented 422 and 503 have the same structure as the real responses, also in new account endpoints |
 | **Web interface files** | TC-WEB-001 to TC-WEB-005 | API, static check of the files | The page and every file that it uses are served with the right type, files outside `app/static/` are not, the code has no external addresses or HTML insertion, and the API routes are preserved |
 
 The database and API tests apply the migrations to their own temporary SQLite file inside `tests/`,
@@ -121,21 +133,11 @@ Passing these tests does not mean that the customer has approved the criteria. T
 | AC-007-1, AC-007-2 | Partial. The API and the web interface list every order, but there is no assignment or status change | TC-001-06 and [end-to-end tests](#web-interface-validation) |
 | AC-007-3 | Covered, because technicians cannot sign in. It must be checked again when technicians have access | TC-016-39, TC-E2E-46 |
 
-### Planned coverage for account management
+### Coverage of account management
 
-These tests do not exist yet. They are part of the future implementation of
-[DEC-013](decisions.md#dec-013-user-account-management), together with those of permissions and visibility.
-
-| Area | What the tests must show |
-|---|---|
-| **Failed transactions** | A failure in any step, including saving the audit record, leaves the state, role, password hash, sessions and records as they were |
-| **Credential invalidation** | The old password does not work after deactivating or reactivating, not even if it was reset while the account was inactive. A reset after reactivating allows signing in |
-| **Sessions** | Deactivating, reactivating and changing a role end all the sessions of the account. An earlier session never works again |
-| **Repeated changes** | Repeating the current state keeps the password and the sessions, and adds no record |
-| **Audit consistency** | Each change adds exactly one record, with the right actor, account, action and time. Rejected changes add none. The local commands leave the actor empty |
-| **Audit content** | The records have no passwords, hashes, session IDs or tokens. The application has no operation that edits or deletes them |
-| **Simultaneous changes** | Two requests cannot leave the application without an active administrator |
-| **Migration** | It keeps the existing data, and matches the models. Tested only with temporary databases |
+The API part of [DEC-013](decisions.md#dec-013-user-account-management) has its tests in the
+[implemented tests](#implemented-tests): transactions, credentials, sessions, audit, simultaneous changes and
+migration. The "Usuarios" section has its own in the [end-to-end tests](#web-interface-validation).
 
 ### Authentication coverage
 
@@ -147,15 +149,15 @@ mean that the customer has approved the criteria.
 |---|---|---|
 | AC-011-1 | Partial. The role decides the access, but technicians have none yet | TC-011-05 |
 | AC-011-2 | Not covered. Technicians have no access to their orders yet | None |
-| AC-011-3 | Covered for the six current operations | TC-011-02 to TC-011-07 |
-| AC-011-4 | Partial. The six current operations follow DEC-012. The final matrix is pending (OQ-06) | TC-011-05, TC-011-06 |
+| AC-011-3 | Covered for the eleven current operations | TC-011-02 to TC-011-07 |
+| AC-011-4 | Partial. The eleven current operations follow DEC-012 and DEC-013. The final matrix is pending (OQ-06) | TC-011-05, TC-011-06 |
 | AC-016-1 | Partial. Only for administrators and administrative operators | TC-016-14, TC-016-38, TC-E2E-23, TC-E2E-45 |
 | AC-016-2, AC-016-9 | Covered | TC-016-16, TC-E2E-25 |
 | AC-016-3 | Covered | TC-016-22, TC-E2E-28 |
 | AC-016-4 | Covered. The test includes every endpoint, also future ones | TC-N001-20 |
-| AC-016-5, AC-016-6 | Not covered. They need account management | None |
+| AC-016-5, AC-016-6 | Partial. Covered in the API and the interface for DEC-013. The final matrix is pending (OQ-06), and new administrative accounts need the local commands | TC-E2E-54 to TC-E2E-62, TC-016-49 to TC-016-56, TC-016-67 to TC-016-74, TC-011-05 |
 | AC-016-8 | Partial. Only for the administrative roles | TC-011-05, TC-E2E-45 |
-| AC-016-7, BR-030 | Covered. The test changes the account in the database, because the application cannot | TC-016-16, TC-016-25, TC-016-27 |
+| AC-016-7, BR-030 | Covered | TC-016-16, TC-016-25, TC-016-27, TC-016-67, TC-016-71 |
 | AC-N001-1 | Covered | TC-016-01, TC-N001-18 |
 | AC-N001-2 | Not automated. Checked in the review of each change | None |
 | AC-N001-3 | Covered for the current operations | TC-N001-20, TC-011-02, TC-011-07 |
@@ -195,12 +197,12 @@ site in the same tab, sign out from another tab, and go back. The sign-in form m
 ### Web interface validation
 
 The [end-to-end tests](../README.md#run-the-end-to-end-tests) in `e2e/` use the interface in Chromium with
-Playwright ([DEC-009](decisions.md#dec-009-end-to-end-testing-approach)). They are 78 tests, separate from
-those in `tests/`: 59 use the browser, and 19 check the test environment. In 21 of the 59, a response or an
+Playwright ([DEC-009](decisions.md#dec-009-end-to-end-testing-approach)). They are 137 tests, separate from
+those in `tests/`: 118 use the browser, and 19 check the test environment. In 45 of the 118, a response or an
 event is simulated or delayed.
 
-**With the real server and database** (`test_customers.py`, `test_orders.py`, `test_authentication.py` and
-`test_authorization.py`):
+**With the real server and database** (`test_customers.py`, `test_orders.py`, `test_authentication.py`,
+`test_authorization.py` and `test_users.py`):
 
 | Test case | Scenario |
 |---|---|
@@ -229,6 +231,24 @@ event is simulated or delayed.
 | TC-E2E-47 | [Synthetic](#authentication-coverage) rejection of a list and a detail. The session continues |
 | TC-E2E-48, TC-E2E-49 | [Synthetic](#authentication-coverage) rejection of a customer and an order. Nothing is saved, the values are kept, and they can be sent again |
 | TC-E2E-50 | After a [synthetic](#authentication-coverage) 403, the other tabs continue. A later 401 or sign-out ends all of them |
+| TC-E2E-53 | Orders are still the initial view. An operator without technicians sees an empty list |
+| TC-E2E-54 | Registration of a technician, its audit record, and details after reloading |
+| TC-E2E-55 | A change that is canceled in three ways sends nothing |
+| TC-E2E-56 | A technician is deactivated and reactivated. The state persists after reloading, and is audited |
+| TC-E2E-57 | Technicians with the same name are distinguished by their number, also in the confirmation |
+| TC-E2E-58 | Long names, Unicode and HTML, at 320 and 1280 pixels wide |
+| TC-E2E-59 | The own account has no actions, and is the one that the API protects. It is recognized by the username, also with a repeated name |
+| TC-E2E-60 | An operator manages technicians, and never sees other accounts or role controls |
+| TC-E2E-61 | Deactivating an operator ends their open page. After reactivating, they need a new password |
+| TC-E2E-62 | Role changes in both directions, their explanation and their audit records |
+| TC-E2E-63 | The session ends with the detail or a confirmation open. Nothing is saved, and the data is removed |
+| TC-E2E-64 | Another person changed the account. Canceling shows its current state, and a repeated change is not audited again |
+| TC-E2E-65 | 503 with a real lock of the database. Nothing is saved, and the same change works later |
+| TC-E2E-66 | A complete change with the keyboard. The confirming button is never focused by itself |
+| TC-E2E-67 | Five screen sizes, from 320 to 1280 pixels wide. The account, the first consequence and the buttons are visible without scrolling |
+| TC-E2E-74 | Only the confirmation of a deactivation is red. Its text has enough contrast |
+| TC-E2E-75 | Ordinary usernames stay in one line with the panel open, and a long one is divided after a separator |
+| TC-E2E-76 | A complete change with the keyboard at the page sizes of a 200% zoom |
 
 **With simulated or delayed responses or events** (`test_simulated_responses.py`, marked as `simulated`). They
 check the reaction of the interface, not that the server or the browser behave in that way:
@@ -247,6 +267,16 @@ check the reaction of the interface, not that the server or the browser behave i
 | TC-E2E-44 | A sign-in that is accepted after signing out in another tab does not cancel it, or show the data | The delay of the sign-in, and the failed sign-out in one of its two cases |
 | TC-E2E-51 | A 403 when signing in or checking the session is not explained as a missing permission | The response |
 | TC-E2E-52 | A 403 that arrives after signing out does not change the locked page | The failed sign-out, and the delay. The 403 comes from the server, with a [synthetic](#authentication-coverage) situation |
+| TC-E2E-68 | Responses 403, 404, 409 and 422 to an account change: message, updated list and a single request | The response |
+| TC-E2E-69 | Unknown result of an account change, with a 500 or without a response. It cannot be sent again until the account is verified, also if the verification fails | The response. In half of its cases, the real server saves the change |
+| TC-E2E-70 | Responses 422 and 503 to the registration of a technician. The name is kept | The response |
+| TC-E2E-71 | A repeated submission creates one technician, and changes the account once | Only the delay |
+| TC-E2E-72 | A late detail does not replace another, and another change cannot start while one is pending | The late detail, and the delay of the change |
+| TC-E2E-73 | A change that finishes after signing out does not show data | The failed sign-out, and the response |
+| TC-E2E-77 | An unknown role change is verified once, and a late verification does not replace another account | The lost response, and the delay of the verification |
+| TC-E2E-78 | Unknown registration of a technician, with a 500 or without a response, at 320 and 1280 pixels wide. The form is locked until the list is loaded and the user decides | The response. In half of its cases, the real server saves the technician |
+| TC-E2E-79 | A technician with the same name is not taken as the registration | The lost response |
+| TC-E2E-80 | The list is reviewed once, and a late answer does not close another panel | The lost response, and the delay of the list |
 
 **Test environment** (`test_environment.py`, without a browser). A disposable file takes the place of the
 development database:
@@ -276,8 +306,12 @@ These scenarios still need manual verification:
 - A page kept in the back/forward cache of a real browser.
 - Sign-in with a real password manager.
 - HTTPS mode with a real certificate.
-- A screen reader, high contrast and 200% zoom.
-- Long lists and very long texts.
+- A screen reader and high contrast. The 200% zoom is only tested in "Usuarios", with the size that the page has
+  with that zoom, not with the zoom of the browser.
+- Long lists and very long texts. With the panel open, between about 1201 and 1240 pixels wide, a name can be
+  divided inside a word.
+- An unknown result when the server is still processing the request: it could be saved after "Verificar estado"
+  or "Revisar lista".
 
 ### API testing approach
 

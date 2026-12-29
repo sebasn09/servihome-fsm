@@ -3,15 +3,20 @@
 import { createCustomersView } from "./customers.js";
 import { createOrdersView } from "./orders.js";
 import { startSession } from "./session.js";
+import { createUsersView } from "./users.js";
 
-function showData() {
+const INITIAL_VIEW = "orders";
+
+function showData(user) {
   const orders = createOrdersView();
   const customers = createCustomersView({ onCustomerCreated: orders.refreshCustomers });
-  const views = { customers, orders };
+  const views = { customers, orders, users: createUsersView(user) };
   const links = [...document.querySelectorAll("#navigation a")];
 
   function showCurrentView() {
-    const current = links.find((link) => link.hash === location.hash) ?? links.at(-1);
+    const current =
+      links.find((link) => link.hash === location.hash) ??
+      links.find((link) => link.dataset.view === INITIAL_VIEW);
     for (const link of links) {
       views[link.dataset.view].view.hidden = link !== current;
       if (link === current) {

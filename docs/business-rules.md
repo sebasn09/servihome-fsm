@@ -154,10 +154,10 @@ Automatic travel time calculation and route optimization remain outside the prel
 This matrix is **preliminary** and pending customer approval (OQ-06). "Own" means only the orders
 assigned to that technician. "TBD" means that no rule or requirement defines the permission.
 
-Only a part of it is implemented: creating and consulting orders, and registering and consulting customers, for
-the two administrative roles ([DEC-012](decisions.md#dec-012-role-based-authorization)). Field technicians
-cannot sign in yet. The other rows are not implemented. Those of accounts are approved internally in
-[DEC-013](decisions.md#dec-013-user-account-management).
+Only a part of it is implemented: creating and consulting orders, and registering and consulting customers,
+for the two administrative roles ([DEC-012](decisions.md#dec-012-role-based-authorization)), and managing
+accounts ([DEC-013](decisions.md#dec-013-user-account-management)). Field technicians cannot sign
+in yet. The other rows are not implemented.
 
 | Action | Administrator | Administrative operator | Field technician | Basis |
 |---|---|---|---|---|

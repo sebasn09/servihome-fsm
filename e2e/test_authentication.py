@@ -25,8 +25,10 @@ def test_sign_in(guest: WebInterface, administrator: Administrator, customer: No
     """TC-E2E-23: the data is only requested and shown after signing in, also after reloading."""
     guest.open("#clientes")
     expect(guest.heading("Iniciar sesión")).to_be_visible()
-    expect(guest.page.get_by_label("Usuario")).to_be_focused()
-    expect(guest.page.get_by_label("Usuario")).to_have_attribute("autocomplete", "username")
+    expect(guest.page.get_by_label("Usuario", exact=True)).to_be_focused()
+    expect(guest.page.get_by_label("Usuario", exact=True)).to_have_attribute(
+        "autocomplete", "username"
+    )
     password = guest.page.get_by_label("Contraseña")
     expect(password).to_have_attribute("type", "password")
     expect(password).to_have_attribute("autocomplete", "current-password")
@@ -81,7 +83,7 @@ def test_rejected_sign_in(guest: WebInterface, administrator: Administrator) -> 
         expect(guest.page.get_by_role("alert")).to_have_text(
             "El usuario o la contraseña no son correctos."
         )
-        expect(guest.page.get_by_label("Usuario")).to_have_value(username)
+        expect(guest.page.get_by_label("Usuario", exact=True)).to_have_value(username)
         expect(guest.page.get_by_label("Contraseña")).to_have_value("")
         expect(guest.page.get_by_label("Contraseña")).to_be_focused()
 
@@ -94,9 +96,9 @@ def test_empty_sign_in(guest: WebInterface) -> None:
     guest.open()
     guest.button("Iniciar sesión").click()
 
-    expect(guest.page.get_by_label("Usuario")).to_be_focused()
+    expect(guest.page.get_by_label("Usuario", exact=True)).to_be_focused()
     for name in ("Usuario", "Contraseña"):
-        control = guest.page.get_by_label(name)
+        control = guest.page.get_by_label(name, exact=True)
         expect(control).to_have_accessible_description("Este campo es obligatorio.")
         expect(control).to_have_attribute("aria-invalid", "true")
     assert guest.registrations() == 0
@@ -245,7 +247,7 @@ def test_keyboard(guest: WebInterface, administrator: Administrator) -> None:
     """TC-E2E-41: signing in and out only needs the keyboard, with a logical order."""
     guest.open()
     keyboard = guest.page.keyboard
-    expect(guest.page.get_by_label("Usuario")).to_be_focused()
+    expect(guest.page.get_by_label("Usuario", exact=True)).to_be_focused()
     keyboard.type(administrator.username)
     keyboard.press("Tab")
     expect(guest.page.get_by_label("Contraseña")).to_be_focused()
@@ -264,7 +266,7 @@ def test_keyboard(guest: WebInterface, administrator: Administrator) -> None:
     expect(guest.page.get_by_role("link", name="Clientes")).to_be_focused()
     keyboard.press("Shift+Tab")
     keyboard.press("Enter")
-    expect(guest.page.get_by_label("Usuario")).to_be_focused()
+    expect(guest.page.get_by_label("Usuario", exact=True)).to_be_focused()
 
 
 @pytest.mark.parametrize(

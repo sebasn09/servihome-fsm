@@ -24,7 +24,7 @@ change any requirement or business rule: those are kept in [requirements.md](req
 | Technician assignment | FR-005 | BR-003, BR-011, BR-017, BR-019, BR-022, BR-025, BR-033 | No |
 | Service status tracking | FR-006 | BR-010 to BR-014 | No. New orders are Pending |
 | Basic scheduling conflict detection | FR-010 | BR-018 to BR-023 | No |
-| Authentication and role-based authorization | FR-011, FR-016 | BR-024 to BR-031, BR-033 | No. Authentication and permissions for the two administrative roles were added [afterwards](#progress-after-sprint-1) |
+| Authentication and role-based authorization | FR-011, FR-016 | BR-024 to BR-031, BR-033 | No. Authentication, permissions for the two administrative roles and account management were added [afterwards](#progress-after-sprint-1) |
 | Responsive web interface for administrators and technicians | FR-007, FR-008 | BR-025, BR-026 | Minimal |
 | Basic order history and audit tracking | FR-012 | BR-014, BR-045 to BR-049 | No |
 | Work completion notes | FR-013 | BR-039 | No |
@@ -76,9 +76,9 @@ Sprint 1 only covers part of some requirements, so they cannot be reported as co
 
 - **No access control:** Sprint 1 did not include authentication or authorization. Both were added
   [afterwards](#progress-after-sprint-1) for the administrative roles.
-- **Local prototype:** the web interface only covers customers and basic service orders, and is not ready
-  for production. Its
-  remaining limitations are in [architecture.md](architecture.md#web-interface).
+- **Local prototype:** the web interface of Sprint 1 only covered customers and basic service orders. It is
+  still not ready for production. Its remaining limitations are in
+  [architecture.md](architecture.md#web-interface).
 - **No duplicate warnings:** orders can be created without the checks in FR-003.
 - **No order history:** each history entry needs a responsible user (BR-045). Users can be identified now, but
   the history is not implemented.
@@ -98,7 +98,8 @@ operations and the access of administrative operators
 account management or order history. Order history is now part of increment 4.
 
 The rules of account management are approved internally in
-[DEC-013](decisions.md#dec-013-user-account-management). It is not implemented.
+[DEC-013](decisions.md#dec-013-user-account-management). Issue #47 implements them, in the API and in the web
+interface. The state is in [PROJECT_STATUS.md](../PROJECT_STATUS.md).
 
 ## Implementation sequence
 
@@ -170,7 +171,7 @@ None. The decisions for Sprint 1 are [resolved internally](#resolved-internally)
 | MQ-06 | Use Python 3.14.10 and the dependency versions pinned in `requirements.txt` | Resolved internally by the Lead Engineer | DEC-001, DEC-005 |
 | MQ-07 | Application development is authorized incrementally. Each part needs an assigned and approved issue | Resolved internally by the Lead Engineer | [CLAUDE.md](../CLAUDE.md#implementation-authorization) |
 | MQ-08 | BR-040 is not enforced in the MVP, so an order can be completed without a photograph | Resolved internally by the Lead Engineer, pending customer approval | BR-040, FR-014, AC-014-3 |
-| MQ-09 | The MVP includes account management, without the notifications in BR-032. Not implemented yet | Resolved internally by the Lead Engineer, pending customer approval | FR-016, BQ-11, DEC-013 |
+| MQ-09 | The MVP includes account management, without the notifications in BR-032. Implemented in Issue #47 | Resolved internally by the Lead Engineer, pending customer approval | FR-016, BQ-11, DEC-013 |
 | MQ-12 | Keep the installed HTTPX version, and use its `AsyncClient` with `ASGITransport` for the API tests | Resolved internally by the Lead Engineer | DEC-005, DEC-007 |
 
 ### Needed from the customer

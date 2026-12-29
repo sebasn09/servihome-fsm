@@ -1,4 +1,4 @@
-/** Side panel of a view. It shows either a form or the detail of a record. */
+/** Side panel of a view. It shows a form, the confirmation of a change or the detail of a record. */
 
 import { LatestRequest } from "./api.js";
 import { element } from "./dom.js";
@@ -46,12 +46,25 @@ export class Panel {
       item.hidden = item.dataset.content !== content;
     }
     this.panel.hidden = false;
+    // Messages are at the top, and the previous content could have been scrolled.
+    for (const body of this.panel.querySelectorAll(".panel-body")) {
+      body.scrollTop = 0;
+    }
     this.updateBackground();
     this.title.focus();
   }
 
   openForm(title, opener) {
     this.#open("form", title, opener);
+  }
+
+  /** Whether that content is what the user sees in the panel. */
+  isShowing(content) {
+    return !this.panel.hidden && !this.panel.querySelector(`[data-content="${content}"]`).hidden;
+  }
+
+  openConfirmation(title) {
+    this.#open("confirmation", title);
   }
 
   openDetail(title, ...content) {

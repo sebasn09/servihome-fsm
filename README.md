@@ -5,7 +5,7 @@
 | **Project ID** | PRJ-001 |
 | **Repository** | `servihome-fsm` |
 | **Developed by** | Peter Lab |
-| **Status** | Sprint 2 in progress: customers and basic service orders can be registered and consulted in a local web interface, after signing in as an administrator or administrative operator. It is a prototype, not ready for production |
+| **Status** | Sprint 2 in progress: customers and basic service orders can be registered and consulted, and user accounts can be managed, in a local web interface, after signing in as an administrator or administrative operator. It is a prototype, not ready for production |
 
 ServiHome FSM is a field service management system. It is based on a **simulated customer
 engagement**, with the goal of building a real, functional software product for learning and
@@ -147,10 +147,9 @@ the existing data, but if a migration fails, SQLite can keep part of its changes
 4. Continue only if the integrity is `ok` and both numbers of customers are the same. With any error, there is
    no valid backup:
 
-   | Error | Meaning |
-   |---|---|
-   | `unable to open database file` | There is no database in this folder. Check that you are in the repository folder |
-   | `FileExistsError` | There is already a file with the name of the backup. It was not changed. Use another name |
+   | Error | Meaning | |---|---| | `unable to open database file` | There is no database in this folder. Check
+that you are in the repository folder | | `FileExistsError` | There is already a file with the name of the
+backup. It was not changed. Use another name |
 
    If the error is a different one, delete the incomplete backup before trying again.
 
@@ -185,8 +184,11 @@ without changing anything.
 | Create an administrative operator | `.venv\Scripts\python.exe -m app.cli create-operator` |
 | Change the password of either of them | `.venv\Scripts\python.exe -m app.cli reset-password` |
 
-`create-operator` does not need a new migration if the database already has the one of authentication. Both
-roles can register and consult customers and service orders. Field technicians cannot sign in yet.
+Creating accounts and changing passwords need the latest migration, because each change is recorded. If the
+database does not have it, the command explains that it is not updated, and saves nothing.
+
+Both roles can register and consult customers and service orders, and manage the accounts of technicians. Only
+administrators can manage the other accounts. Field technicians cannot sign in yet.
 
 These commands are a temporary solution for the prototype, because they need access to the computer
 ([DEC-013](docs/decisions.md#dec-013-user-account-management)).
@@ -200,10 +202,12 @@ The commands ask for the information. The password is never shown, and has to be
 
 Do not write passwords in commands, files or issues.
 
-`reset-password` changes the password and ends all the open sessions of that user. **It does not deactivate the
-account**: whoever knows the new password can sign in. The application cannot deactivate accounts or change
-their role yet. Do not change them directly in the database: the open sessions would not be deleted, and could
-work again later. See the [security limitations](docs/architecture.md#security-limitations).
+`reset-password` changes the password and ends all the open sessions of that user. **It does not deactivate
+the account**: whoever knows the new password can sign in. To deactivate an account or change its role, use
+**Usuarios** in the [web interface](#use-the-web-interface). After reactivating an administrator or operator,
+`reset-password` is needed. Do not change accounts directly in the database: the open sessions would not be
+deleted, and could work again later. See the [security
+limitations](docs/architecture.md#security-limitations).
 
 ### Use the web interface
 
@@ -212,12 +216,14 @@ work again later. See the [security limitations](docs/architecture.md#security-l
 3. [Run the application](#run-the-application), open <http://127.0.0.1:8000/> and sign in.
 4. In **Clientes**, register a customer with **Nuevo cliente**. Use only fictional data.
 5. In **Órdenes de servicio**, create an order for that customer with **Nueva orden**.
-6. Use **Cerrar sesión** when you finish. The session also ends after 30 minutes without activity, or after 12
+6. In **Usuarios**, register technicians, and deactivate or reactivate accounts. An administrator can also
+   change roles. Each change asks for a confirmation.
+7. Use **Cerrar sesión** when you finish. The session also ends after 30 minutes without activity, or after 12
    hours. Values in a form that was not sent are lost.
 
-Select a customer name or an order number to see its details. There is nothing to build or install: the
-application serves the HTML, CSS and JavaScript files in `app/static/`. Reload the page after changing
-them. Records cannot be edited or deleted yet. The other limitations are in
+Select a customer name, an order number or a user name to see its details. There is nothing to build or
+install: the application serves the HTML, CSS and JavaScript files in `app/static/`. Reload the page after
+changing them. Customers and orders cannot be edited or deleted yet. The other limitations are in
 [docs/architecture.md](docs/architecture.md#web-interface).
 
 ### Use the customer API
@@ -294,6 +300,7 @@ Playwright version.
 |---|---|
 | Run them without a visible browser | `python -m pytest e2e` |
 | Run them with a visible browser | `python -m pytest e2e --headed` |
+| Watch only one, slowly | `python -m pytest e2e/test_users.py -k test_role_change --headed --slowmo 700` |
 | Run only the ones that use the real responses | `python -m pytest e2e -m "not simulated"` |
 | Run only the ones with simulated or delayed responses or events | `python -m pytest e2e -m simulated` |
 

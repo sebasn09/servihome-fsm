@@ -17,6 +17,11 @@ OPERATION_PERMISSIONS: Mapping[tuple[str, str], Permission] = {
     ("POST", "/orders"): Permission.CREATE_ORDERS,
     ("GET", "/orders"): Permission.CONSULT_ALL_ORDERS,
     ("GET", "/orders/{order_id}"): Permission.CONSULT_ALL_ORDERS,
+    ("POST", "/users"): Permission.CREATE_ACCOUNTS,
+    ("GET", "/users"): Permission.CONSULT_ACCOUNTS,
+    ("GET", "/users/{user_id}"): Permission.CONSULT_ACCOUNTS,
+    ("PUT", "/users/{user_id}/state"): Permission.CHANGE_ACCOUNT_STATE,
+    ("PUT", "/users/{user_id}/role"): Permission.CHANGE_ACCOUNT_ROLE,
 }
 
 

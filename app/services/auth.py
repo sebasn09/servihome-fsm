@@ -2,13 +2,14 @@
 
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from threading import BoundedSemaphore
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.database import write_transaction
 from app.core.security import (
     hash_password,
     hash_token,
@@ -17,9 +18,9 @@ from app.core.security import (
     unmatchable_hash,
     verify_password,
 )
-from app.models import User, UserCredential
+from app.models import AccountAction, User, UserCredential
 from app.models.base import utc_now
-from app.repositories import auth
+from app.repositories import accounts, auth
 from app.services.passwords import MAX_LENGTH, check_new_password
 from app.services.permissions import SIGN_IN_ROLES, Role
 
@@ -42,12 +43,19 @@ class InvalidCredentialsError(Exception):
     """The user cannot sign in. The reason is never explained."""
 
 
+class SessionEndedError(Exception):
+    """The session that made the request ended before its change was saved."""
+
+
 @dataclass(frozen=True)
 class SignedInUser:
+    id: int
     username: str
     name: str
     # Role at the time of the check. It is not part of the responses.
     role: str
+    # It identifies the session in check_session(). Without it, that check always fails.
+    session_hash: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -99,14 +107,19 @@ def _create_account(
     # It is slow, so it is done before the transaction.
     password_hash = hash_password(password)
 
-    try:
-        with session.begin():
-            user = User(name=name, role=role, is_active=True)
-            credential = UserCredential(user=user, username=username, password_hash=password_hash)
+    # The account and its audit record are saved together, or neither of them is.
+    with session.begin():
+        user = User(name=name, role=role, is_active=True)
+        credential = UserCredential(user=user, username=username, password_hash=password_hash)
+        try:
             auth.add_credential(session, credential)
-    except IntegrityError:
-        # The other values are already valid. The original error is hidden because it has the hash.
-        raise AccountError("The username is already in use.") from None
+        except IntegrityError:
+            # The other values are already valid. The original error is hidden because it has the hash.
+            raise AccountError("The username is already in use.") from None
+        # Outside the previous check, because a failure here is not about the username.
+        accounts.add_event(
+            session, actor_id=None, account_id=credential.user_id, action=AccountAction.CREATED
+        )
 
 
 def reset_password(session: Session, *, username: str, password: str) -> None:
@@ -120,10 +133,13 @@ def reset_password(session: Session, *, username: str, password: str) -> None:
     check_new_password(password, username=username, name=name)
     password_hash = hash_password(password)
 
-    with session.begin():
-        credential = _get_administrative_user(session, username)
-        credential.password_hash = password_hash
-        auth.delete_user_sessions(session, credential.user_id)
+    with write_transaction(session):
+        user_id = _get_administrative_user(session, username).user_id
+        auth.replace_password_hash(session, user_id, password_hash)
+        auth.delete_user_sessions(session, user_id)
+        accounts.add_event(
+            session, actor_id=None, account_id=user_id, action=AccountAction.PASSWORD_RESET
+        )
 
 
 def _get_administrative_user(session: Session, username: str) -> UserCredential:
@@ -148,9 +164,12 @@ def sign_in(
         credential = auth.get_credential(session, limited_username(username))
         if credential is not None:
             user = SignedInUser(
-                username=credential.username, name=credential.user.name, role=credential.user.role
+                id=credential.user_id,
+                username=credential.username,
+                name=credential.user.name,
+                role=credential.user.role,
             )
-            user_id, password_hash = credential.user_id, credential.password_hash
+            password_hash = credential.password_hash
     with _password_checks:
         matches = verify_password(password, password_hash)
     if user is None or not matches or user.role not in SIGN_IN_ROLES:
@@ -166,7 +185,7 @@ def sign_in(
         # role rejects the sign-in, even between two roles that can sign in.
         saved = auth.add_session(
             session,
-            user_id=user_id,
+            user_id=user.id,
             password_hash=password_hash,
             role=user.role,
             token_hash=hash_token(token),
@@ -198,8 +217,32 @@ def get_active_session(
         if is_activity and now - last_activity_at >= ACTIVITY_INTERVAL:
             auth.update_activity(session, found.id, now)
             last_activity_at = now
-    user = SignedInUser(username=found.username, name=found.name, role=found.role)
+    user = SignedInUser(
+        id=found.user_id,
+        username=found.username,
+        name=found.name,
+        role=found.role,
+        session_hash=hash_token(token),
+    )
     return ActiveSession(user, _seconds_left(now, last_activity_at, found.expires_at))
+
+
+def check_session(session: Session, actor: SignedInUser) -> None:
+    """Reject a change if the session of the actor ended after the request was accepted.
+
+    Use it inside write_transaction(), so that it cannot end between this check and the change. The
+    session is checked, and not only the user, because a password reset also ends it.
+    """
+    now = utc_now()
+    found = auth.find_session(
+        session,
+        token_hash=actor.session_hash or "",
+        roles=SIGN_IN_ROLES & {actor.role},
+        now=now,
+        inactive_since=now - MAX_INACTIVITY,
+    )
+    if found is None or found.user_id != actor.id:
+        raise SessionEndedError
 
 
 def sign_out(session: Session, token: str) -> None:

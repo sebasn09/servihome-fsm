@@ -20,6 +20,7 @@ Log of approved project and architectural decisions.
 | [DEC-012](#dec-012-role-based-authorization) | 2026-12-23 | Role-based authorization | Sebastián (Lead Engineer). Pending customer approval |
 | [DEC-013](#dec-013-user-account-management) | 2026-12-29 | User account management | Sebastián (Lead Engineer). Pending customer approval |
 | [DEC-014](#dec-014-internal-development-roadmap) | 2026-12-29 | Internal development roadmap | Sebastián (Lead Engineer). Not approved by the customer |
+| [DEC-015](#dec-015-locked-transactions-for-account-changes) | 2026-12-29 | Locked transactions for account changes | Sebastián (Lead Engineer) |
 
 ### Internal decisions recorded in the requirements
 
@@ -569,6 +570,11 @@ either of them yet.
 - Assignment, account management and the access of technicians have no permissions in the code until their
   operations exist.
 
+**Update of 2026-12-29:** Issue #47 implements account management with its own permissions
+([DEC-013](#dec-013-user-account-management)), so the two administrative roles are different now. The mandatory
+rule is implemented: a change of role or state deletes the sessions in the same transaction. The interface still
+does not receive the role, because its actions depend on the account that is shown.
+
 The implementation is in [architecture.md](architecture.md#authorization).
 
 ### DEC-013: User account management
@@ -662,7 +668,11 @@ A new table, `account_events`. It is separate from `order_history`, and does not
 - Approving the design does not authorize the migration of the development database. It needs a separate
   approval, and a new verified backup just before.
 - A reactivated administrator or operator waits until someone with access to the computer resets the password.
-- The planned tests are in [test-strategy.md](test-strategy.md#planned-coverage-for-account-management).
+- The tests are in [test-strategy.md](test-strategy.md#coverage-of-account-management).
+
+**Web interface, approved internally on 2026-12-29:** the actions depend on the account that is shown, without
+sending the role to the interface. Every change of state or role is confirmed in the side panel. The own account
+is marked, and has no actions. A 409 has only one message.
 
 ### DEC-014: Internal development roadmap
 
@@ -692,6 +702,49 @@ assigned or change status, it would have almost nothing to record.
 - The MVP scope in [DEC-004](#dec-004-preliminary-mvp-scope) does not change.
 - Order history must exist before the first assignment or status change. Until then, who creates an order is not
   recorded. The dependencies are in [mvp-scope.md](mvp-scope.md#dependencies-between-increments).
+
+### DEC-015: Locked transactions for account changes
+
+- **Date:** 2026-12-29
+- **Approved by:** Sebastián (Lead Engineer)
+
+**Context:** the rules in [DEC-013](#dec-013-user-account-management) depend on data that another request could
+change at the same time. With a normal transaction, two administrators who deactivated each other left the
+application without any. This was reproduced with a temporary database.
+
+**Options considered:**
+
+- **Normal transaction:** SQLite only locks the database at the first write, after the checks.
+- **Conditions inside each `UPDATE`:** they do not need an early lock, but every rule would be repeated in the
+  queries, and the reason of a rejection would be unknown.
+- **`BEGIN IMMEDIATE`:** simple, and every check is protected. Only one write is possible at a time, which
+  SQLite already imposes.
+- **Checking only the state and role of the actor:** it does not detect a password reset, or a deactivation
+  followed by a reactivation.
+- **Response to a busy database:** a general 500, or a 503 for every endpoint. The second one is a wider change,
+  because it needs a review of the other endpoints and of the messages of the web interface.
+
+**Decision:**
+
+- Creating technicians, changing the state or role, and `reset-password` lock the database from the start.
+- The session of the actor is checked again inside the lock, by the hash of its token. The ID of a session is
+  not used, because SQLite can assign it again. If it ended, the response is 401.
+- If the database is busy, these operations return 503, or a message in the local command. Every type of
+  `SQLITE_BUSY` is converted, and no other error:
+  - **After waiting:** another connection keeps the lock for about five seconds. It is the expected case.
+  - **Without waiting:** a normal transaction that reads first can fail at once when it tries to write. It
+    does not happen here, because the lock is requested before reading. `SQLITE_BUSY_SNAPSHOT` and
+    `SQLITE_BUSY_RECOVERY` only exist in the WAL mode, which is not used.
+  - In all of them nothing is saved, and the operation can be tried again. `SQLITE_LOCKED` is a different error.
+- The role of an inactive administrative account can be changed. It stays inactive, and its credentials do not
+  change.
+
+**Consequences:**
+
+- Slow calculations, such as password hashes, must stay outside the lock.
+- Customers, orders, sign-in, sign-out and the activity of a session keep their transactions, and return 500
+  when the database is busy. It is technical debt, to be solved before any deployment.
+- Another database would need a different lock.
 
 ## Entry template
 

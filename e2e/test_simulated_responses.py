@@ -12,6 +12,8 @@ from typing import Any
 import httpx
 import pytest
 from playwright.sync_api import Route, expect
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 from support import (
     CUSTOMER,
     PHONE,
@@ -22,12 +24,14 @@ from support import (
     count_sessions,
     end_sessions,
     expect_no_data,
+    find_account,
     open_customer,
     read_storage,
     requested,
     wait_for_request,
 )
 
+from app.models import User
 from app.services import auth, permissions
 
 pytestmark = pytest.mark.simulated
@@ -447,3 +451,401 @@ def test_late_denial_after_signing_out(
 
     expect(web.page.get_by_role("alert")).to_have_text(FAILED)
     expect_no_data(web.page)
+
+
+UNKNOWN = (
+    "El cambio pudo haberse guardado. Seleccione «Verificar estado» para consultar la cuenta antes "
+    "de continuar."
+)
+NOT_SAVED = "No se guardó ningún cambio."
+
+
+@pytest.mark.parametrize(
+    ("status", "message"),
+    [
+        (403, f"No tiene permiso para realizar esta acción. {NOT_SAVED}"),
+        (404, f"Esta cuenta ya no está disponible. {NOT_SAVED}"),
+        (409, f"La situación actual de la cuenta no permite este cambio. {NOT_SAVED}"),
+        (422, f"La solicitud no es válida. {NOT_SAVED}"),
+    ],
+)
+def test_rejected_account_change(
+    web: WebInterface, add_technician: Callable[[str], int], status: int, message: str
+) -> None:
+    """TC-E2E-68: each rejection is explained in Spanish, and nothing is retried."""
+    number = add_technician("Luis Inventado")
+    web.page.route(
+        "**/state", lambda route: route.fulfill(status=status, json={"detail": "Simulated"})
+    )
+    web.open("#usuarios")
+    web.button("Luis Inventado").click()
+    web.button("Desactivar cuenta").click()
+    web.button("Desactivar cuenta").click()
+
+    expect(web.panel.get_by_role("alert")).to_have_text(message)
+    expect(web.heading("¿Desactivar esta cuenta?")).to_be_focused()
+    expect(web.button("Desactivar cuenta")).to_be_enabled()
+    expect(web.button("Cerrar sesión")).to_be_visible()
+    assert web.changes() == [f"/users/{number}/state"]
+    # The list is loaded again: once when the page was opened, and once after the rejection.
+    assert requested(web, "/users").count("/users") == 2
+    # The error does not appear in another confirmation.
+    web.button("Cancelar").click()
+    web.button("Desactivar cuenta").click()
+    expect(web.panel.get_by_role("alert")).to_have_count(0)
+
+
+@pytest.mark.parametrize("status", [None, 500], ids=["interrupted", "500"])
+@pytest.mark.parametrize("saved", [True, False], ids=["saved", "not-saved"])
+def test_unknown_result(
+    web: WebInterface,
+    server: LiveServer,
+    add_technician: Callable[[str], int],
+    saved: bool,
+    status: int | None,
+) -> None:
+    """TC-E2E-69: with an unknown result, the change cannot be sent again before verifying it."""
+    number = add_technician("Luis Inventado")
+
+    def interrupt(route: Route) -> None:
+        if saved:
+            # The real server saves the change, but its response is lost.
+            route.fetch()
+        if status:
+            route.fulfill(status=status, json={"detail": "Simulated"})
+        else:
+            route.abort()
+
+    web.page.route("**/state", interrupt)
+    web.open("#usuarios")
+    web.button("Luis Inventado").click()
+    web.button("Desactivar cuenta").click()
+    web.button("Desactivar cuenta").click()
+
+    reason = (
+        "Ocurrió un error inesperado en el servidor (código 500)."
+        if status
+        else "No se recibió una respuesta válida del servidor."
+    )
+    expect(web.panel.get_by_role("alert")).to_have_text(f"{reason} {UNKNOWN}")
+    expect(web.heading("¿Desactivar esta cuenta?")).to_be_focused()
+    expect(web.panel.get_by_role("button")).to_have_text(["×", "Verificar estado"])
+    # Not even a script or the Enter key can send it.
+    web.panel.locator("form:visible").evaluate("(form) => form.requestSubmit()")
+    state, action = ("Inactivo", "Reactivar") if saved else ("Activo", "Desactivar")
+    expect(web.row("Luis Inventado").get_by_text(state, exact=True)).to_be_visible()
+
+    # The verification fails first. Nothing else is offered until the account is read.
+    web.page.route(f"**/users/{number}", lambda route: route.abort())
+    web.button("Verificar estado").click()
+    expect(web.panel.get_by_role("alert")).to_contain_text("No se pudo verificar la cuenta.")
+    expect(web.panel.get_by_role("button")).to_have_text(["×", "Verificar estado"])
+    expect(web.button("Verificar estado")).to_be_focused()
+    web.page.unroute(f"**/users/{number}")
+    web.button("Verificar estado").click()
+
+    result = "está guardado." if saved else "no está guardado. Puede intentarlo de nuevo."
+    expect(web.panel.get_by_role("status")).to_have_text(
+        f"Verificación terminada: el cambio {result}"
+    )
+    expect(web.heading("Luis Inventado")).to_be_focused()
+    expect(web.detail("Estado")).to_have_text(state)
+    expect(web.button(f"{action} cuenta")).to_be_visible()
+    # A new confirmation can be sent.
+    web.button(f"{action} cuenta").click()
+    expect(web.panel.get_by_role("button")).to_have_text(["×", "Cancelar", f"{action} cuenta"])
+    assert find_account(server, "Luis Inventado").is_active != saved
+    assert len(web.changes()) == 1
+
+
+@pytest.mark.parametrize(
+    ("status", "message", "error"),
+    [
+        (422, "Algunos datos no son válidos. Revise el formulario.", "Revise este valor."),
+        (503, f"El sistema está ocupado en este momento. {NOT_SAVED} Inténtelo de nuevo.", ""),
+    ],
+)
+def test_rejected_technician(web: WebInterface, status: int, message: str, error: str) -> None:
+    """TC-E2E-70: a rejected technician keeps the name, and it can be corrected or sent again."""
+    simulate_registration(web, "/users", status, {"detail": "Simulated"})
+    web.open("#usuarios")
+    web.button("Nuevo técnico").click()
+    web.field("Nombre").fill("Luis Inventado")
+    web.button("Registrar técnico").click()
+
+    expect(web.panel.get_by_role("alert")).to_have_text(message)
+    expect(web.field("Nombre")).to_have_value("Luis Inventado")
+    expect(web.field("Nombre")).to_have_accessible_description(re.compile(f"^{error}"))
+    assert (web.field("Nombre").get_attribute("aria-invalid") == "true") == bool(error)
+    assert web.registrations() == 1
+
+
+def lose_registration(web: WebInterface, status: int | None, saved: bool) -> None:
+    """Fill and send the form of a technician, without a clear answer for the page."""
+
+    def respond(route: Route) -> None:
+        if route.request.method != "POST":
+            route.fallback()
+            return
+        if saved:
+            # The real server saves the technician, but its response is lost.
+            route.fetch()
+        if status:
+            route.fulfill(status=status, json={"detail": "Simulated"})
+        else:
+            route.abort()
+
+    web.page.route("**/users", respond)
+    web.open("#usuarios")
+    web.button("Nuevo técnico").click()
+    web.field("Nombre").fill("Luis Inventado")
+    web.button("Registrar técnico").click()
+    expect(web.panel.get_by_role("alert")).to_contain_text("El técnico pudo haberse registrado.")
+    web.page.unroute("**/users")
+
+
+def expect_locked_form(web: WebInterface) -> None:
+    """The name is kept, and the only action is to review the list."""
+    expect(web.field("Nombre")).to_have_value("Luis Inventado")
+    expect(web.field("Nombre")).not_to_be_editable()
+    expect(web.panel.get_by_role("button")).to_have_text(["×", "Revisar lista"])
+
+
+def names(server: LiveServer) -> list[str]:
+    with Session(server.engine) as session:
+        query = select(User.name).where(User.role == "field_technician").order_by(User.id)
+        return list(session.scalars(query))
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("status", [None, 500], ids=["interrupted", "500"])
+@pytest.mark.parametrize("saved", [True, False], ids=["saved", "not-saved"])
+def test_unknown_registration(
+    web: WebInterface, server: LiveServer, saved: bool, status: int | None, width: int
+) -> None:
+    """TC-E2E-78: a technician is only registered again after reviewing the list and deciding it."""
+    web.page.set_viewport_size({"width": width, "height": 720})
+    lose_registration(web, status, saved)
+    expect_locked_form(web)
+    # Not even a script or the Enter key can send it, and closing the panel does not unlock it.
+    web.field("Nombre").press("Enter")
+    web.panel.locator("form:visible").evaluate("(form) => form.requestSubmit()")
+    web.button("Cerrar panel").click()
+    web.button("Nuevo técnico").click()
+    expect_locked_form(web)
+
+    # The list cannot be loaded first, so nothing is unlocked.
+    web.page.route("**/users", lambda route: route.abort())
+    web.button("Revisar lista").click()
+    expect(web.panel.get_by_role("alert")).to_contain_text("No se pudo actualizar la lista.")
+    expect_locked_form(web)
+    web.page.unroute("**/users")
+    web.button("Revisar lista").click()
+
+    decision = web.page.get_by_role("group", name="Registro sin confirmar")
+    expect(decision).to_be_focused()
+    expect(decision).to_contain_text("Compruebe si aparece el registro de «Luis Inventado».")
+    expect(decision).to_contain_text("Un nombre igual no confirma el registro")
+    expect(web.panel).to_have_count(0)
+    expect(web.row("Luis Inventado")).to_have_count(int(saved))
+    for button in ("No registrar de nuevo", "Registrar de nuevo"):
+        expect(decision.get_by_role("button", name=button, exact=True)).to_be_in_viewport(ratio=1)
+    assert web.page.evaluate("document.documentElement.scrollWidth") <= width
+    # Without a decision, the form is still locked.
+    web.button("Nuevo técnico").click()
+    expect_locked_form(web)
+    web.button("Revisar lista").click()
+    assert web.registrations() == 1
+
+    if saved:
+        decision.get_by_role("button", name="No registrar de nuevo").click()
+        expect(decision).to_have_count(0)
+        expect(web.heading("Usuarios")).to_be_focused()
+        web.button("Nuevo técnico").click()
+        expect(web.field("Nombre")).to_have_value("")
+        expect(web.field("Nombre")).to_be_editable()
+        expect(web.button("Registrar técnico")).to_be_visible()
+        assert web.registrations() == 1
+    else:
+        decision.get_by_role("button", name="Registrar de nuevo", exact=True).click()
+        expect(decision).to_have_count(0)
+        expect(web.panel.get_by_role("alert")).to_have_count(0)
+        expect(web.field("Nombre")).to_have_value("Luis Inventado")
+        # The decision only unlocks the form. Sending it is another action.
+        assert web.registrations() == 1
+        web.button("Registrar técnico").click()
+        expect(web.panel.get_by_role("status")).to_contain_text("El técnico se registró")
+        assert web.registrations() == 2
+    assert names(server) == ["Luis Inventado"]
+
+
+def test_unknown_registration_with_the_same_name(
+    web: WebInterface, server: LiveServer, add_technician: Callable[[str], int]
+) -> None:
+    """TC-E2E-79: another technician with that name is not taken as the registration."""
+    add_technician("Luis Inventado")
+    lose_registration(web, None, saved=False)
+    web.button("Revisar lista").click()
+
+    decision = web.page.get_by_role("group", name="Registro sin confirmar")
+    expect(web.row("Luis Inventado")).to_have_count(1)
+    expect(decision).to_contain_text("porque puede ser otra persona")
+    expect(web.page.get_by_text("se registró")).to_have_count(0)
+    decision.get_by_role("button", name="Registrar de nuevo", exact=True).click()
+    web.button("Registrar técnico").click()
+    expect(web.panel.get_by_role("status")).to_contain_text("El técnico se registró")
+    expect(web.row("Luis Inventado")).to_have_count(2)
+    assert names(server) == ["Luis Inventado"] * 2
+
+
+def test_late_review_of_the_list(web: WebInterface, add_technician: Callable[[str], int]) -> None:
+    """TC-E2E-80: the list is requested once, and a late answer does not close another panel."""
+    add_technician("Marta Inventada")
+    lose_registration(web, None, saved=False)
+    held: list[Route] = []
+    web.page.route("**/users", held.append)
+    web.button("Revisar lista").click()
+    pending = web.button("Actualizando…")
+    expect(pending).to_be_focused()
+    pending.press("Enter")
+    review = wait_for_request(web.page, held)
+    web.button("Marta Inventada").click()
+    expect(web.detail("Nombre")).to_have_text("Marta Inventada")
+    with web.page.expect_response("**/users"):
+        review.continue_()
+
+    web.button("Desactivar cuenta").click()
+    expect(web.heading("¿Desactivar esta cuenta?")).to_be_visible()
+    expect(web.page.get_by_role("group", name="Registro sin confirmar")).to_have_count(0)
+    assert len(held) == 1
+    web.button("Nuevo técnico").click()
+    expect_locked_form(web)
+
+
+def test_repeated_account_operations(web: WebInterface, server: LiveServer) -> None:
+    """TC-E2E-71: a repeated submission creates one technician, and changes the account once."""
+    held: list[Route] = []
+
+    def hold(route: Route) -> None:
+        if route.request.method in ("POST", "PUT"):
+            held.append(route)
+        else:
+            route.fallback()
+
+    web.page.route(re.compile("/users"), hold)
+    web.open("#usuarios")
+    web.button("Nuevo técnico").click()
+    web.field("Nombre").fill("Luis Inventado")
+    form = web.panel.locator("form:visible")
+    for button, pending, result in (
+        ("Registrar técnico", "Registrando…", "El técnico se registró"),
+        ("Desactivar cuenta", "Desactivando…", "La cuenta se desactivó"),
+    ):
+        web.button(button).click()
+        expect(web.button(pending)).to_be_disabled()
+        expect(web.button("Cancelar")).to_be_disabled()
+        request = wait_for_request(web.page, held)
+        form.evaluate("(form) => form.requestSubmit()")
+        request.continue_()
+        expect(web.panel.get_by_role("status")).to_contain_text(result)
+        assert len(held) == 1
+        held.clear()
+        if button == "Registrar técnico":
+            web.button("Desactivar cuenta").click()
+
+    assert web.registrations() == 1
+    assert len(web.changes()) == 1
+    assert not find_account(server, "Luis Inventado").is_active
+
+
+def test_late_account_responses(
+    web: WebInterface, server: LiveServer, add_technician: Callable[[str], int]
+) -> None:
+    """TC-E2E-72: a late detail does not replace another, and a pending change stays identified."""
+    first, second = add_technician("Luis Inventado"), add_technician("Marta Inventada")
+    held: list[Route] = []
+    web.page.route(f"**/users/{first}", held.append)
+    web.open("#usuarios")
+    web.button("Luis Inventado").click()
+    detail = wait_for_request(web.page, held)
+    web.button("Marta Inventada").click()
+    expect(web.detail("Número de usuario")).to_have_text(str(second))
+    # The page canceled the old request, so its response may not be accepted.
+    detail.fulfill(json={"id": first, "name": "Luis Inventado"})
+    web.page.unroute(f"**/users/{first}")
+    expect(web.detail("Nombre")).to_have_text("Marta Inventada")
+
+    changes: list[Route] = []
+    web.page.route(f"**/users/{second}/state", changes.append)
+    web.button("Desactivar cuenta").click()
+    web.button("Desactivar cuenta").click()
+    change = wait_for_request(web.page, changes)
+    # Another change cannot start: the confirmation that is being sent is shown again.
+    web.button("Luis Inventado").click()
+    expect(web.detail("Número de usuario")).to_have_text(str(first))
+    web.button("Desactivar cuenta").click()
+    expect(web.detail("Número de usuario")).to_have_text(str(second))
+    expect(web.button("Desactivando…")).to_be_disabled()
+    change.continue_()
+
+    expect(web.panel.get_by_role("status")).to_have_text("La cuenta se desactivó correctamente.")
+    expect(web.detail("Número de usuario")).to_have_text(str(second))
+    assert find_account(server, "Luis Inventado").is_active
+    assert not find_account(server, "Marta Inventada").is_active
+
+
+def test_late_verification(
+    web: WebInterface, operator: Administrator, add_technician: Callable[[str], int]
+) -> None:
+    """TC-E2E-77: a role change is verified once, and a late answer does not replace the panel."""
+    add_technician("Luis Inventado")
+    web.page.route("**/role", lambda route: route.abort())
+    web.open("#usuarios")
+    web.button(operator.name).click()
+    expect(web.detail("Usuario")).to_have_text(operator.username)
+    web.button("Cambiar a administrador").click()
+    web.button("Cambiar a administrador").click()
+    expect(web.panel.get_by_role("alert")).to_contain_text(UNKNOWN)
+
+    held: list[Route] = []
+    web.page.route(re.compile(r"/users/\d+$"), held.append)
+    web.button("Verificar estado").click()
+    pending = web.button("Verificando…")
+    expect(pending).to_be_focused()
+    pending.press("Enter")
+    verification = wait_for_request(web.page, held)
+    web.button("Cerrar panel").click()
+    web.page.unroute(re.compile(r"/users/\d+$"))
+    web.button("Luis Inventado").click()
+    expect(web.detail("Nombre")).to_have_text("Luis Inventado")
+    with web.page.expect_response(re.compile(r"/users/\d+$")):
+        verification.continue_()
+
+    web.button("Desactivar cuenta").click()
+    expect(web.detail("Nombre")).to_have_text("Luis Inventado")
+    expect(web.button("Verificar estado")).to_have_count(0)
+    assert len(held) == 1
+    assert len(web.changes()) == 1
+
+
+def test_late_change_after_the_session(
+    web: WebInterface, server: LiveServer, add_technician: Callable[[str], int]
+) -> None:
+    """TC-E2E-73: a change that finishes after signing out does not show data again."""
+    add_technician("Luis Inventado")
+    held: list[Route] = []
+    web.page.route("**/state", held.append)
+    web.page.route("**/auth/logout", lambda route: route.abort())
+    web.open("#usuarios")
+    web.button("Luis Inventado").click()
+    web.button("Desactivar cuenta").click()
+    web.button("Desactivar cuenta").click()
+    change = wait_for_request(web.page, held)
+    web.button("Cerrar sesión").click()
+    expect(web.heading("Sesión bloqueada")).to_be_visible()
+
+    change.fulfill(json={"id": 2, "name": "Luis Inventado", "role": "field_technician"})
+
+    expect(web.page.get_by_role("alert")).to_have_text(FAILED)
+    expect_no_data(web.page)
+    assert "Luis Inventado" not in web.page.content()

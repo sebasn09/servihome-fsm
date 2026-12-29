@@ -14,7 +14,7 @@ from collections.abc import Callable, Sequence
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.core.database import SessionLocal
+from app.core.database import DatabaseBusyError, SessionLocal
 from app.services import auth
 from app.services.passwords import MAX_LENGTH, MIN_LENGTH, InvalidPasswordError
 
@@ -56,6 +56,8 @@ def main(
             print(f"The {'administrator' if is_admin else 'administrative operator'} was created.")
     except (InputError, InvalidPasswordError, auth.AccountError) as error:
         return _fail(str(error))
+    except DatabaseBusyError:
+        return _fail("The database is busy. Nothing was changed. Try again.")
     except SQLAlchemyError:
         # The original error is not shown, because it can include the password hash.
         return _fail("The database is not available or not updated. See the instructions in README.md.")
