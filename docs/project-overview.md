@@ -55,6 +55,14 @@ are documented separately and are not part of this document.
 
 Monthly reports are also generated to review technician activity.
 
+### Service statuses
+
+*Source: customer statement, recorded later by the Lead Engineer*
+
+The customer described seven statuses: Pending, Assigned, On the way, In progress, Completed, Canceled and
+Rescheduled. The team proposes to remove Rescheduled, and the customer has not approved it
+([BQ-12](business-rules.md#open-questions)).
+
 ## Problem statement
 
 *Source: customer statement*
@@ -114,7 +122,9 @@ Measurable success criteria: TBD
 
 ## Scope
 
-The final MVP scope is TBD.
+The preliminary MVP scope is approved internally
+([DEC-004](decisions.md#dec-004-preliminary-mvp-scope)) and described in [mvp-scope.md](mvp-scope.md). The final
+scope is TBD until the customer approves it (OQ-26).
 
 ### Initial customer-requested MVP
 

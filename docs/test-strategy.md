@@ -90,7 +90,7 @@ Execution status ([local and GitHub-hosted results](#continuous-integration) are
 | Issue #36: end-to-end tests | Passed, with 36 tests | The 212 tests in `tests/` passed for the pull request (run 51239132173) and for `main` (run 51239645158). The workflow did not include the end-to-end tests yet |
 | Issue #38: end-to-end tests in GitHub Actions | Passed, with 212 and 36 tests | Passed for the pull request (run 51243191737) and for `main` (run 51246051554), with 212 and 36 tests. The [failure reporting](#failure-reporting-check) was also checked |
 | Issue #41: authentication and sessions | Passed, with 398 and 68 tests | Passed for the pull request (run 51268314530) and for `main` (run 51268948520), with 398 and 68 tests |
-| Issue #43: role-based authorization | Passed, with 474 and 78 tests | Pending until the change is pushed in a pull request |
+| Issue #43: role-based authorization | Passed, with 474 and 78 tests | Passed for the pull request (run 51287953702) and for `main` (run 51289184307), with 474 and 78 tests |
 
 The Lead Engineer also confirmed these manual checks of Issue #41, with the development database:
 
@@ -98,6 +98,10 @@ The Lead Engineer also confirmed these manual checks of Issue #41, with the deve
 - The first administrator was created, and could sign in.
 - Signing out was synchronized between browser tabs.
 - `GET /customers` without a session returned 401.
+
+**Reported by the Lead Engineer on 2026-12-29, not verified by the team in another way:** the accounts of Carlos
+and Laura were created manually in that database, with the local commands in PowerShell, and signing in through
+the web portal worked. No credentials are recorded here.
 
 ### Service order coverage
 
@@ -116,6 +120,22 @@ Passing these tests does not mean that the customer has approved the criteria. T
 | AC-004-3 | Covered with the internal format in DEC-008 | TC-004-01 |
 | AC-007-1, AC-007-2 | Partial. The API and the web interface list every order, but there is no assignment or status change | TC-001-06 and [end-to-end tests](#web-interface-validation) |
 | AC-007-3 | Covered, because technicians cannot sign in. It must be checked again when technicians have access | TC-016-39, TC-E2E-46 |
+
+### Planned coverage for account management
+
+These tests do not exist yet. They are part of the future implementation of
+[DEC-013](decisions.md#dec-013-user-account-management), together with those of permissions and visibility.
+
+| Area | What the tests must show |
+|---|---|
+| **Failed transactions** | A failure in any step, including saving the audit record, leaves the state, role, password hash, sessions and records as they were |
+| **Credential invalidation** | The old password does not work after deactivating or reactivating, not even if it was reset while the account was inactive. A reset after reactivating allows signing in |
+| **Sessions** | Deactivating, reactivating and changing a role end all the sessions of the account. An earlier session never works again |
+| **Repeated changes** | Repeating the current state keeps the password and the sessions, and adds no record |
+| **Audit consistency** | Each change adds exactly one record, with the right actor, account, action and time. Rejected changes add none. The local commands leave the actor empty |
+| **Audit content** | The records have no passwords, hashes, session IDs or tokens. The application has no operation that edits or deletes them |
+| **Simultaneous changes** | Two requests cannot leave the application without an active administrator |
+| **Migration** | It keeps the existing data, and matches the models. Tested only with temporary databases |
 
 ### Authentication coverage
 

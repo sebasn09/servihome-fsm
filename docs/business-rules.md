@@ -141,10 +141,10 @@ Automatic travel time calculation and route optimization remain outside the prel
 | BR-024 | Access is controlled by role. | FR-011, FR-016: AC-011-1, AC-011-4, AC-016-8 | Workshop | OQ-06, OQ-21 |
 | BR-025 | Technicians can only access their assigned orders. Reassignment removes the previous technician's access. | FR-008, FR-011: AC-008-4, AC-008-5, AC-011-2 | Workshop | Historical access exceptions are TBD (OQ-28). |
 | BR-026 | Permissions are enforced independently of the user interface. | FR-011: AC-011-3 | Workshop | None |
-| BR-027 | Only authorized Administrators can manage accounts with the Administrator role. | FR-011, FR-016: AC-016-5, AC-016-6 | Workshop, partly TBD | What "authorized" adds to the role is undefined (BQ-09). |
-| BR-028 | Administrative operators can manage operational accounts, but cannot grant Administrator privileges or manage Administrator accounts. | FR-011, FR-016: AC-016-5, AC-016-6 | Workshop, partly TBD | "Operational accounts" is undefined (BQ-09). Differs from FR-011 ([follow-up](#requirementsmd)). |
-| BR-029 | The last active account with the Administrator role cannot be deactivated. | FR-016: AC-016-5 | Architect proposal, approved internally | Changing the role of that account is not covered (BQ-10). |
-| BR-030 | Deactivating an account prevents further access, including through existing sessions. | FR-016: AC-016-7 | Workshop | None |
+| BR-027 | Only authorized Administrators can manage accounts with the Administrator role. | FR-011, FR-016: AC-016-5, AC-016-6 | Workshop, partly TBD | Every active Administrator is authorized (BQ-09, DEC-013). |
+| BR-028 | Administrative operators can manage operational accounts, but cannot grant Administrator privileges or manage Administrator accounts. | FR-011, FR-016: AC-016-5, AC-016-6 | Workshop, partly TBD | "Operational accounts" are those of field technicians (BQ-09, DEC-013). |
+| BR-029 | The last active account with the Administrator role cannot be deactivated. | FR-016: AC-016-5 | Architect proposal, approved internally | Its role cannot be changed either (BQ-10, DEC-013). |
+| BR-030 | Deactivating an account prevents further access, including through existing sessions. | FR-016: AC-016-7 | Workshop | After a reactivation, a new password is needed (DEC-013). |
 | BR-031 | Orders and historical records associated with deactivated accounts are preserved. | FR-012, FR-016: AC-012-3 | Workshop | None |
 | BR-032 | Administrative users are notified about active orders assigned to a deactivated technician. The statuses of those orders are not changed automatically. | FR-005, FR-016 | Workshop, partly TBD | Notification details are TBD (BQ-11). Handling of services already underway is open for customer consultation (BQ-04). OQ-31 |
 | BR-033 | Deactivated technicians cannot receive new assignments. | FR-005, FR-016: AC-005-1, AC-005-2 | Workshop | OQ-31 |
@@ -156,7 +156,8 @@ assigned to that technician. "TBD" means that no rule or requirement defines the
 
 Only a part of it is implemented: creating and consulting orders, and registering and consulting customers, for
 the two administrative roles ([DEC-012](decisions.md#dec-012-role-based-authorization)). Field technicians
-cannot sign in yet. The other rows are not implemented.
+cannot sign in yet. The other rows are not implemented. Those of accounts are approved internally in
+[DEC-013](decisions.md#dec-013-user-account-management).
 
 | Action | Administrator | Administrative operator | Field technician | Basis |
 |---|---|---|---|---|
@@ -183,8 +184,10 @@ cannot sign in yet. The other rows are not implemented.
 | **Accounts** | | | | |
 | Manage Administrator accounts | Yes | No | No | BR-027, BR-028 |
 | Grant Administrator privileges | Yes | No | No | BR-027, BR-028 |
-| Manage operational accounts | Yes | Yes | No | FR-016, BR-028 |
-| Deactivate the last active Administrator | No | No | No | BR-028, BR-029 |
+| Manage Administrative operator accounts | Yes | No | No | DEC-013 |
+| Manage field technician accounts | Yes | Yes | No | FR-016, BR-028, DEC-013 |
+| Change their own state or role | No | No | No | DEC-013 |
+| Deactivate the last active Administrator, or change their role | No | No | No | BR-029, DEC-013 |
 | **Audit history** | | | | |
 | Consult the history | TBD | TBD | TBD | BR-049, OQ-15 |
 | Add a justified correction entry | TBD | TBD | TBD | BR-048, OQ-15 |
@@ -265,8 +268,8 @@ listed here.
 | BQ-06 | Which fields can each role edit in each status? What counts as "non-operational administrative data"? | BR-034, BR-036 | Open | TBD |
 | BQ-07 | Which modifications are "relevant" for availability checks and for the audit history? | BR-023, BR-045 | Open | TBD |
 | BQ-08 | Are consecutive intervals with no overlap acceptable? | BR-020 | Answered internally | Yes. For the MVP, administrative users must manually consider the travel time between services. |
-| BQ-09 | Which roles are "operational accounts"? Can an Administrative operator manage other operators? Are all Administrators "authorized"? | BR-027, BR-028 | Open | TBD |
-| BQ-10 | Is the protection of the last active Administrator confirmed? Does it also cover changing that account's role? | BR-029 | Partly answered internally | The protection against deactivation is approved. Role changes: TBD |
+| BQ-09 | Which roles are "operational accounts"? Can an Administrative operator manage other operators? Are all Administrators "authorized"? | BR-027, BR-028 | Answered internally | Only field technicians are operational accounts. An operator cannot manage other operators. Every active Administrator is authorized (DEC-013). |
+| BQ-10 | Is the protection of the last active Administrator confirmed? Does it also cover changing that account's role? | BR-029 | Answered internally | Yes, for both (DEC-013). |
 | BQ-11 | Which administrative users are notified, and how? | BR-032, BR-043 | Open | TBD |
 | BQ-12 | Does the customer approve removing Rescheduled from the statuses they described? | BR-010, BR-015 | Open, pending customer approval | TBD |
 | BQ-13 | Can the technician complete an order when the customer rejects the service? Who can change a Pending or Rejected confirmation after completion? How is a refusal to sign without dissatisfaction recorded? | BR-037, BR-043 | Partly answered internally | A rejection does not automatically prevent technical completion. Update permissions and refusals without dissatisfaction: TBD |
@@ -281,8 +284,8 @@ work listed below is in addition to that approval.
 | **Resolved before this document** | OQ-23, OQ-24 |
 | **Newly partially resolved** | OQ-01, OQ-04, OQ-05, OQ-06, OQ-07, OQ-10, OQ-12, OQ-13, OQ-14, OQ-15, OQ-18, OQ-27, OQ-30, OQ-31, OQ-32 |
 | **Still partially resolved** | OQ-19, OQ-20, OQ-21, OQ-22, OQ-25 |
-| **Partially resolved later, in [decisions.md](decisions.md)** | OQ-03 and OQ-11 (DEC-008), OQ-29 (DEC-011, DEC-012) |
-| **Open** | OQ-02, OQ-08, OQ-09, OQ-16, OQ-17, OQ-26, OQ-28, OQ-33 |
+| **Partially resolved later, in [decisions.md](decisions.md)** | OQ-03 and OQ-11 (DEC-008), OQ-29 (DEC-011, DEC-012, DEC-013) |
+| **Open** | OQ-02, OQ-08, OQ-09, OQ-16, OQ-17, OQ-26, OQ-28, OQ-33, OQ-34 |
 
 | ID | Rules | Current answer | Remaining work |
 |---|---|---|---|
@@ -291,7 +294,7 @@ work listed below is in addition to that approval.
 | OQ-03 | BR-004 | Uniqueness is confirmed, and the format is approved internally (DEC-008). | None |
 | OQ-04 | BR-010 to BR-018 | The normal transitions and rescheduling are defined. | Exceptional transitions (BQ-03). Services already underway (BQ-04). |
 | OQ-05 | BR-021, BR-022 | Conflicts prevent the assignment. They are resolved by rescheduling or reassigning, with no override. | None |
-| OQ-06 | BR-024 to BR-029, BR-038 | A preliminary matrix exists, operators have fewer account permissions, the last active Administrator is protected, and permanent deletion is not permitted. The permissions of the six implemented operations are approved internally (DEC-012). | TBD entries in the matrix. BQ-06, BQ-09, BQ-10. |
+| OQ-06 | BR-024 to BR-029, BR-038 | A preliminary matrix exists, operators have fewer account permissions, the last active Administrator is protected, and permanent deletion is not permitted. The permissions of the six implemented operations are approved internally (DEC-012), and the account management rules too (DEC-013). | TBD entries in the matrix. BQ-06. |
 | OQ-07 | BR-040 | Photographic evidence is required. | Exceptions, file formats and storage limits. |
 | OQ-08 | BR-042, BR-043 | Internal rules exist for absence and rejection. | Approval of the on-screen signature. Legal requirements. |
 | OQ-10 | BR-005, BR-006, BR-007 | Address matching uses municipality, primary address and complement. Distinct, explicitly identified units are different addresses. | Complete normalization rules and address types. BQ-02. |
@@ -300,9 +303,9 @@ work listed below is in addition to that approval.
 | OQ-14 | BR-011, BR-013, BR-039, BR-040 | Technicians perform the transitions from On the way to Completed. Administrative users assign orders and manage exceptions, which do not automatically bypass completion requirements. | Whether administrative users can perform the technician's transitions. BQ-05. |
 | OQ-15 | BR-045 to BR-049 | The recorded data and the protection of entries are defined. | Relevant modifications (BQ-07). History-access matrix. Who can add corrections. |
 | OQ-18 | BR-042, BR-043 | Rejection is treated differently from absence. Neither automatically prevents technical completion. | Who can update a Pending or Rejected confirmation later, and refusals without dissatisfaction (BQ-13). |
-| OQ-19 | BR-010, BR-015 | Six statuses are proposed, instead of the seven described by the customer. | The overview still lacks the status list. BQ-12. |
-| OQ-20 | All | More internal decisions now need to be consolidated. | Consolidation in `decisions.md`. |
-| OQ-21 | BR-027, BR-028 | The two administrative roles now differ in account management. | Access for other employees. BQ-09. |
+| OQ-19 | BR-010, BR-015 | Six statuses are proposed, instead of the seven described by the customer. | BQ-12. |
+| OQ-20 | All | `decisions.md` lists the internal decisions of the requirements. The rules of the workshop stay in this document. | None |
+| OQ-21 | BR-027, BR-028 | The two administrative roles now differ in account management. | Access for other employees. |
 | OQ-26 | BR-044 | Four enhancements are outside the current MVP proposal. | Customer approval of the final MVP scope. |
 | OQ-27 | BR-007, BR-009, BR-010 | The Lead Engineer confirmed that Pending, Assigned, On the way and In progress are active for duplicate detection. Completed and Canceled are excluded. | None |
 | OQ-28 | BR-025 | Reassignment removes access. | Whether exceptions are needed. |
@@ -310,32 +313,17 @@ work listed below is in addition to that approval.
 | OQ-31 | BR-031 to BR-033 | Orders keep their status, administrative users are notified, and new assignments are prevented. | Services already underway (BQ-04). Notification details (BQ-11). |
 | OQ-32 | BR-015, BR-016 | Rescheduling is a historical event, and a validly assigned order stays Assigned. | Customer approval of the status change (BQ-12). Services already underway (BQ-04). |
 
-The workshop rules do not address OQ-09, OQ-11, OQ-16, OQ-17, OQ-22, OQ-25, OQ-29 or OQ-33.
+The workshop rules do not address OQ-09, OQ-11, OQ-16, OQ-17, OQ-22, OQ-25, OQ-29, OQ-33 or OQ-34.
 
 ## Documentation follow-ups
 
-These updates are outside the scope of this document and have not been made.
+These updates have not been made. The first two are about functionality that is deferred.
 
 ### requirements.md
 
 | Item | Required update |
 |---|---|
-| FR-001, FR-002 | Reference the mandatory fields in BR-001, including municipality, and state that scheduling information is optional at creation (BR-002). |
-| FR-003, AC-003-1, IED-02 | Define address matching by its three components, and describe potential matches caused by incomplete addresses (BR-006, BR-007). Record the confirmed active statuses, which are still TBD there. |
-| FR-006 | Remove "Rescheduled", if approved, and reference the transition matrix. AC-006-3 and AC-006-5 depend on it. |
-| FR-010, AC-010-5 | They leave an override open. BR-021 prevents the assignment. Also state that consecutive intervals are allowed (BR-020). |
 | FR-014, AC-014-3 | The photograph is a proposal there and a requirement in BR-040. |
 | FR-015 | Add the proposed Rejected confirmation status, the reason for dissatisfaction, and technical completion after a rejection (BR-043). |
-| FR-016 | Add the account rules in BR-027 to BR-033. |
-| FR-017 | Reference the modification policy. |
 | Administrative notifications | Not covered by any requirement. Needed for BR-032 and BR-043. |
 | Linked follow-up orders | Not covered by any requirement. Needed for BR-044. |
-| Open questions | Update their states and add or link the `BQ` questions. |
-
-### Other documents
-
-| Document | Required update |
-|---|---|
-| `decisions.md` | Consolidate IED-01 to IED-04 and the confirmed workshop and review decisions (OQ-20). |
-| `project-overview.md` | Record the statuses described by the customer (OQ-19). |
-| `README.md` | The status still says that requirements are not documented. |

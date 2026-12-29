@@ -18,6 +18,21 @@ Log of approved project and architectural decisions.
 | [DEC-010](#dec-010-end-to-end-tests-in-github-actions) | 2026-12-22 | End-to-end tests in GitHub Actions | Sebastián (Lead Engineer) |
 | [DEC-011](#dec-011-authentication-and-sessions) | 2026-12-23 | Authentication and sessions | Sebastián (Lead Engineer). Pending customer approval |
 | [DEC-012](#dec-012-role-based-authorization) | 2026-12-23 | Role-based authorization | Sebastián (Lead Engineer). Pending customer approval |
+| [DEC-013](#dec-013-user-account-management) | 2026-12-29 | User account management | Sebastián (Lead Engineer). Pending customer approval |
+| [DEC-014](#dec-014-internal-development-roadmap) | 2026-12-29 | Internal development roadmap | Sebastián (Lead Engineer). Not approved by the customer |
+
+### Internal decisions recorded in the requirements
+
+These earlier decisions are internal, and pending customer approval. Their text is in
+[requirements.md](requirements.md#internal-engineering-decisions), and the rules from the workshop are in
+[business-rules.md](business-rules.md).
+
+| ID | Decision | Applies to |
+|---|---|---|
+| IED-01 | The three conditions of duplicate detection must be met at the same time | FR-003 |
+| IED-02 | Completed and canceled orders are excluded from duplicate detection | FR-003 |
+| IED-03 | Customer confirmation is independent of the order status | FR-006, FR-015 |
+| IED-04 | A technician loses access to an order that is reassigned to another technician | FR-005, FR-008 |
 
 ### DEC-001: Preliminary technology stack
 
@@ -555,6 +570,128 @@ either of them yet.
   operations exist.
 
 The implementation is in [architecture.md](architecture.md#authorization).
+
+### DEC-013: User account management
+
+- **Date:** 2026-12-29
+- **Approved by:** Sebastián (Lead Engineer), internally. Pending customer approval (OQ-06, OQ-26, OQ-29)
+
+**Context:** accounts can only be created with local commands, and the application cannot deactivate them or
+change their role. Technician assignment needs technician accounts. BR-027 to BR-029 left some terms undefined
+(BQ-09, BQ-10), and the MVP scope did not name account management (MQ-09).
+
+**Options considered:**
+
+- **Passwords of new administrative accounts:** an administrator could type them, but would know the password of
+  another person. A temporary password or a one-time activation code needs a schema change. The local commands
+  already exist.
+- **Role changes:** allowing any change would keep the old password of an operator who becomes a technician. It
+  would work again when technicians can sign in.
+- **Credentials after a reactivation:** keeping the old password is simpler, but a leaked one would work again.
+  Deleting the credentials frees the username, so another person could take it.
+- **Record of account changes:** without one, the first changes could never be traced. The technical log is not
+  an audit record, and `order_history` is only for orders.
+
+**Decision:**
+
+- **Scope:** the MVP includes account management, without the notifications in BR-032.
+- **Who manages what:** every active administrator manages all accounts. Administrative operators only manage
+  technicians, which are the "operational accounts" in BR-028.
+- **Visibility:** an operator only sees technicians. Any other account gives 404, as if it did not exist.
+- **Own account:** nobody can change their own state or role.
+- **Role changes:** only between administrator and administrative operator, and only by an administrator. The
+  last active administrator cannot be deactivated or change role.
+- **Deactivated technicians:** their orders and history do not change. Notifications and the rejection of new
+  assignments (BR-032, BR-033) belong to the assignment increment.
+- **Technicians:** they are created without credentials, and cannot sign in.
+
+*Temporary, only for the prototype*
+
+| Solution | Limitations | Future replacement |
+|---|---|---|
+| New administrators and operators are created only with the local commands | They need access to the computer and its database. Whoever runs the command types the password | A one-time activation code, so that each person chooses their password. It needs a migration |
+| Passwords are reset only with the local command | The same. Users cannot change their own password | Changing the own password, and a reset with an activation code |
+
+They must be replaced before any deployment.
+
+*Deactivation and reactivation*
+
+- **Deactivating** deletes the sessions of the account and replaces its password hash with one that matches no
+  password. The state, sessions, credentials and audit record change in the same transaction.
+- **Reactivating** does the same again. This also covers an account that was deactivated directly in the
+  database. The username does not change.
+- **A new password is mandatory.** After the reactivation, the person can only sign in when `reset-password`
+  sets one. A password that was set while the account was inactive does not work after reactivating it.
+- **Repeating the current state** changes nothing. It does not invalidate a valid password, delete sessions or
+  add an audit record.
+- **Technicians** have no credentials, so only their state changes.
+
+*Audit record*
+
+A new table, `account_events`. It is separate from `order_history`, and does not change the existing tables.
+
+| Column | Nullability | Content |
+|---|---|---|
+| `id` | Required | Primary key |
+| `actor_id` | Optional | Foreign key to `users`: who made the change. Empty for the local commands |
+| `account_id` | Required | Foreign key to `users`: the affected account |
+| `action` | Required | One of: created, deactivated, reactivated, changed to administrator, changed to administrative operator, or password reset. A check constraint limits the values |
+| `created_at` | Required | Date and time in UTC |
+
+- **Same transaction:** a change and its record are saved together, or neither is saved.
+- **Append-only:** the application has no way to edit or delete the records. This does not protect them from
+  someone with access to the database file.
+- **Never recorded:** passwords, password hashes, session IDs or authentication tokens. The table has no column
+  for free text or other values.
+- **Existing accounts:** no past records are invented for them.
+- **Consulting the records:** there is no endpoint or screen in the MVP.
+
+*Limitations of the local commands in the audit record*
+
+- They do not ask who is running them, so `actor_id` is empty. The record shows that a local command made the
+  change, but not which person.
+- The Windows user is not recorded, because it does not identify a user of the application.
+- Changes made directly in the database leave no record.
+
+**Consequences:**
+
+- The implementation needs its own issue.
+- The mandatory rule in [DEC-012](#dec-012-role-based-authorization) applies: a deactivation or role change
+  deletes the sessions in the same transaction. This decision also applies it to a reactivation.
+- The audit record needs one migration, which only adds a table. No dependency is needed.
+- Approving the design does not authorize the migration of the development database. It needs a separate
+  approval, and a new verified backup just before.
+- A reactivated administrator or operator waits until someone with access to the computer resets the password.
+- The planned tests are in [test-strategy.md](test-strategy.md#planned-coverage-for-account-management).
+
+### DEC-014: Internal development roadmap
+
+- **Date:** 2026-12-29
+- **Approved by:** Sebastián (Lead Engineer), internally. Not approved by the customer
+
+**Context:** the implementation sequence was only a proposal, and the repository did not define the sprints
+after Sprint 2 or when a sprint is finished.
+
+**Options considered:** keeping order history in Sprint 2, as in the earlier proposal. Until orders can be
+assigned or change status, it would have almost nothing to record.
+
+**Decision:**
+
+- **Sprint 2:** its remaining work is the documentation and account management. It stays in progress until both
+  are completed and reviewed, and the Lead Engineer closes it.
+- **Sprint 3:** duplicate detection.
+- **Sprint 4:** assignment and execution, starting with order history.
+- **Sprint 5:** order management and Excel export.
+- **After the MVP:** deployment and production readiness.
+- **Tracking:** GitHub Projects for daily tasks, and [PROJECT_STATUS.md](../PROJECT_STATUS.md#sprints) for the
+  continuity of the project and the closure of each sprint.
+
+**Consequences:**
+
+- Sprints 3 to 5 are only planned. Each part still needs an authorized issue.
+- The MVP scope in [DEC-004](#dec-004-preliminary-mvp-scope) does not change.
+- Order history must exist before the first assignment or status change. Until then, who creates an order is not
+  recorded. The dependencies are in [mvp-scope.md](mvp-scope.md#dependencies-between-increments).
 
 ## Entry template
 
