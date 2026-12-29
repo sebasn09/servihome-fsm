@@ -9,8 +9,9 @@ Decisions marked as internal were taken by the team. The customer has not approv
 
 Sprint 2 is in progress. It delivers increment 2 of the [implementation
 sequence](docs/mvp-scope.md#implementation-sequence), access and accounts. Authentication and permissions are
-finished. The design of account management is approved internally
-([DEC-013](docs/decisions.md#dec-013-user-account-management)), but its implementation is not authorized yet.
+finished. Account management ([DEC-013](docs/decisions.md#dec-013-user-account-management)) is being implemented
+in Issue #47, in four stages. The Lead Engineer approved Stage 1 on 2026-12-29. The other stages are not
+authorized yet.
 
 ## Sprints
 
@@ -22,7 +23,7 @@ means that the sprint has no issues yet, and its implementation is not authorize
 |---|---|---|---|---|---|
 | **0: Project Foundation** | Requirements, rules, design and MVP scope | Work finished | #1 to #6, #8 to #11, #20 | Not recorded. Last issue closed on 2026-12-19 | Not recorded |
 | **1: MVP Foundation** | First working part: customers, orders, web interface and Python tests | Work finished | #22, #24, #26, #28, #30, #32, #34 | Not recorded. Last issue closed on 2026-12-20 | Not recorded as such. Its content is in [mvp-scope.md](docs/mvp-scope.md#sprint-1-mvp-foundation) |
-| **2: Security & Quality** | Browser tests, secure access, permissions and accounts | **In progress** | #36, #38, #41 and #43, completed. #45, documentation, in progress. Account management: issue not created yet | – | The documentation and account management (DEC-013) are completed, reviewed and merged, and the Lead Engineer records the closure here |
+| **2: Security & Quality** | Browser tests, secure access, permissions and accounts | **In progress** | #36, #38, #41, #43 and #45 (documentation), completed. #47, account management, in progress | – | The documentation and account management (DEC-013) are completed, reviewed and merged, and the Lead Engineer records the closure here |
 | **3: Duplicate Detection** | Warn about possible duplicate orders | Planned | None yet | – | FR-003 is completed and reviewed, and shown to Carlos and Laura |
 | **4: Assignment and Execution** | Order history, technicians, scheduling conflicts, statuses and completion notes | Planned | None yet | – | An order can go from Pending to Completed with its history, and it is shown to Laura and two technicians |
 | **5: Order Management and Export** | Edit, cancel and reschedule orders, and export to Excel | Planned | None yet | – | All the functions of the MVP are completed and reviewed, and ready for the customer's acceptance |
@@ -71,7 +72,11 @@ See [architecture.md](docs/architecture.md).
 | Authentication and sessions | #41 | #42 |
 | Permissions, and access for administrative operators | #43 | #44 |
 
-Issue #45, for this documentation, has no code. There are no releases.
+Issue #45 only changed documentation. There are no releases.
+
+**In progress, Issue #47, Stage 1:** audit table `account_events` with its migration, list and detail of
+accounts, and creation of technicians without credentials, only in the API. Creating an account, also with the
+local commands, adds its audit record. The [limitations](docs/architecture.md#accounts) are documented.
 
 ## MVP progress
 
@@ -81,15 +86,15 @@ Of the 13 functions in the [MVP scope](docs/mvp-scope.md#included-in-the-mvp), 2
 | State | Functions |
 |---|---|
 | **Complete** | Customer registration and lookup. Unique order identifiers |
-| **Partial** | Order creation, without scheduling. Authentication and roles, without account management or technician access. Web interface, only for administrative users |
+| **Partial** | Order creation, without scheduling. Authentication and roles, with account management in progress and without technician access. Web interface, only for administrative users |
 | **Not started** | Duplicate warnings, technician assignment, status tracking, scheduling conflicts, order history, completion notes, order modification and Excel export |
 
 ## Latest verified tests
 
 | Where | Date | Commit | Result |
 |---|---|---|---|
-| GitHub Actions, run 51289184307 | 2026-12-23 | `19474b9` | 474 Python tests and 78 end-to-end tests passed |
-| Local, with warnings as errors | 2026-12-29 | `19474b9` | 474 Python tests and 78 end-to-end tests passed |
+| GitHub Actions, run 52598961115 | 2026-12-29 | `321ddc5` | 474 Python tests and 78 end-to-end tests passed |
+| Local, with warnings as errors | 2026-12-29 | Stage 1 of Issue #47 | 557 Python tests and 78 end-to-end tests passed |
 
 **Manual check, reported by the Lead Engineer on 2026-12-29:** the accounts of Carlos and Laura were created
 manually with the local commands in PowerShell, and signing in through the web portal worked. The team did not
@@ -102,8 +107,8 @@ There are no known defects. What was not tested is in
 
 | Topic | Blocks | Who decides |
 |---|---|---|
-| Issue and authorization to implement DEC-013 | Account management | Lead Engineer |
-| Running the DEC-013 migration on the development database, once it exists | Using account management in that database | Lead Engineer, with a separate approval |
+| Authorization of Stage 2 of Issue #47 | Account management | Lead Engineer |
+| Running the migration `f03e45b68996` on the development database | Creating accounts in that database, also with `create-admin` and `create-operator` | Lead Engineer, with a separate approval |
 | Relevant modifications and access to the history (OQ-15, BQ-07) | Order history | Lead Engineer |
 | Whether to record who creates an order, and who continues after a duplicate warning (BQ-07) | Start of Sprint 3 | Lead Engineer |
 | Address rules and missing complements (OQ-10, BQ-02), and simultaneous operations (MQ-10) | Duplicate warnings | Lead Engineer |
@@ -129,10 +134,10 @@ The functionality deferred from the MVP is in [mvp-scope.md](docs/mvp-scope.md#d
 
 ## Next task
 
-1. Finish Sprint 2: create and assign the issue for account management, and implement it in four stages, with
-   a review after each:
+1. Finish Sprint 2 with Issue #47, with a review after each stage:
    1. Audit table and its migration, permissions, list, details and creation of technicians in the API.
-   2. Deactivation, reactivation and role changes, with their
+      **Completed and approved.**
+   2. Deactivation, reactivation, role changes and the audit of password resets, with their
       [regression tests](docs/test-strategy.md#planned-coverage-for-account-management).
    3. "Usuarios" section and its browser tests.
    4. Documentation, both complete suites and final checks.

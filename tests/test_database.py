@@ -14,6 +14,8 @@ from sqlalchemy.orm import Session
 
 from app.core.database import DEVELOPMENT_DATABASE, create_database_engine, sqlite_url
 from app.models import (
+    AccountAction,
+    AccountEvent,
     Base,
     Customer,
     OrderHistory,
@@ -25,7 +27,9 @@ from app.models import (
 
 INITIAL_REVISION = "36ea922a0e71"
 INITIAL_TABLES = {"customers", "users", "service_orders", "order_history"}
-TABLES = INITIAL_TABLES | {"user_credentials", "user_sessions"}
+AUTHENTICATION_REVISION = "6e27a0789fee"
+AUTHENTICATION_TABLES = INITIAL_TABLES | {"user_credentials", "user_sessions"}
+TABLES = AUTHENTICATION_TABLES | {"account_events"}
 MISSING_ID = 999
 
 
@@ -338,4 +342,130 @@ def test_usernames_and_tokens_are_unique(engine: Engine) -> None:
 
         session.add(UserSession(user=user, token_hash="test", last_activity_at=now, expires_at=now))
         with pytest.raises(IntegrityError, match="UNIQUE.*user_sessions.token_hash"):
+            session.commit()
+
+
+def read_schema_and_data(engine: Engine, names: set[str]) -> dict[str, tuple[str, list[Any]]]:
+    """Definition and every value of some tables, as they are in the database."""
+    metadata = MetaData()
+    metadata.reflect(engine, only=sorted(names))
+    definition = text("SELECT group_concat(sql, ';') FROM sqlite_master WHERE tbl_name = :name")
+    with engine.connect() as connection:
+        return {
+            table.name: (
+                connection.execute(definition, {"name": table.name}).scalar_one(),
+                [
+                    tuple(row)
+                    for row in connection.execute(select(table).order_by(*table.primary_key))
+                ],
+            )
+            for table in metadata.sorted_tables
+        }
+
+
+def test_account_events_migration_preserves_data(
+    empty_engine: Engine, alembic_config: Config, database_path: Path
+) -> None:
+    """TC-DB-020: existing records and their relationships do not change, and no events are invented."""
+    assert database_path != DEVELOPMENT_DATABASE
+    command.upgrade(alembic_config, AUTHENTICATION_REVISION)
+    now = datetime.now(UTC)
+    with Session(empty_engine) as session, session.begin():
+        administrator = make_user(name="Fictional Administrator", role="administrator")
+        operator = make_user(name="Fictional Operator", role="administrative_operator")
+        technician = make_user(role="field_technician")
+        inactive = make_user(name="Inactive Technician", role="field_technician", is_active=False)
+        session.add_all([make_credential(administrator, "test-admin"), inactive])
+        session.add(make_credential(operator, "test-operator"))
+        session.add(
+            UserSession(user=operator, token_hash="test", last_activity_at=now, expires_at=now)
+        )
+        customer = make_customer(email="test@example.com")
+        assigned = make_order(customer=customer, technician=technician)
+        session.add(make_order(order_number="TEST-2", customer=customer))
+        session.add(make_order(order_number="TEST-3", customer=make_customer(name="Another")))
+        session.add(OrderHistory(service_order=assigned, user=operator, action="test"))
+    before = read_schema_and_data(empty_engine, AUTHENTICATION_TABLES)
+    assert {name: len(rows) for name, (_, rows) in before.items()} == {
+        "customers": 2,
+        "users": 4,
+        "service_orders": 3,
+        "order_history": 1,
+        "user_credentials": 2,
+        "user_sessions": 1,
+    }
+
+    command.upgrade(alembic_config, "head")
+
+    assert table_names(empty_engine) == TABLES
+    assert read_schema_and_data(empty_engine, AUTHENTICATION_TABLES) == before
+    with Session(empty_engine) as session, session.begin():
+        assert session.execute(text("PRAGMA foreign_key_check")).all() == []
+        assert session.scalars(select(AccountEvent)).all() == []
+        order = session.scalars(select(ServiceOrder).filter_by(order_number="TEST-1")).one()
+        assert order.technician.name == "Fictional Technician"
+        assert [entry.user.name for entry in order.history_entries] == ["Fictional Operator"]
+        session.add(AccountEvent(account=order.technician, action=AccountAction.CREATED))
+
+    command.downgrade(alembic_config, AUTHENTICATION_REVISION)
+
+    # Only the audit records are lost.
+    assert table_names(empty_engine) == AUTHENTICATION_TABLES
+    assert read_schema_and_data(empty_engine, AUTHENTICATION_TABLES) == before
+
+
+def test_valid_account_events_are_accepted(engine: Engine) -> None:
+    """TC-DB-021: the database accepts the six approved actions, with or without an actor."""
+    actions = [
+        "created",
+        "deactivated",
+        "reactivated",
+        "changed_to_administrator",
+        "changed_to_administrative_operator",
+        "password_reset",
+    ]
+    assert list(AccountAction) == actions
+    with Session(engine) as session:
+        actor, account = make_user(), make_user()
+        session.add_all(AccountEvent(account=account, action=action) for action in actions)
+        session.add(AccountEvent(actor=actor, account=account, action="created"))
+        session.commit()
+
+
+@pytest.mark.parametrize(
+    ("values", "error"),
+    [
+        pytest.param({"action": "deleted"}, "ck_account_events_action", id="action"),
+        pytest.param({"action": "CREATED"}, "ck_account_events_action", id="uppercase"),
+        pytest.param({"action": ""}, "ck_account_events_action", id="empty"),
+        pytest.param({"action": "created\0other"}, "ck_account_events_action", id="nul"),
+        pytest.param({"action": None}, "NOT NULL", id="no-action"),
+        pytest.param({"account_id": None}, "NOT NULL", id="no-account"),
+        pytest.param({"account_id": MISSING_ID}, "FOREIGN KEY", id="missing-account"),
+        pytest.param({"actor_id": MISSING_ID}, "FOREIGN KEY", id="missing-actor"),
+    ],
+)
+def test_invalid_account_event_is_rejected(
+    engine: Engine, values: dict[str, Any], error: str
+) -> None:
+    """TC-DB-022: the database rejects other actions, and users who do not exist."""
+    with Session(engine) as session:
+        user = make_user()
+        session.add(user)
+        session.commit()
+        session.add(AccountEvent(**{"account_id": user.id, "action": "created"} | values))
+        with pytest.raises(IntegrityError, match=error):
+            session.commit()
+
+
+@pytest.mark.parametrize("position", ["actor", "account"])
+def test_user_with_account_events_cannot_be_deleted(engine: Engine, position: str) -> None:
+    """TC-DB-023: deleting a user cannot leave audit records without their actor or account."""
+    with Session(engine) as session:
+        users = {"actor": make_user(), "account": make_user()}
+        session.add(AccountEvent(**users, action="created"))
+        session.commit()
+
+        session.delete(users[position])
+        with pytest.raises(IntegrityError, match="FOREIGN KEY"):
             session.commit()

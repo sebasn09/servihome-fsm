@@ -147,10 +147,9 @@ the existing data, but if a migration fails, SQLite can keep part of its changes
 4. Continue only if the integrity is `ok` and both numbers of customers are the same. With any error, there is
    no valid backup:
 
-   | Error | Meaning |
-   |---|---|
-   | `unable to open database file` | There is no database in this folder. Check that you are in the repository folder |
-   | `FileExistsError` | There is already a file with the name of the backup. It was not changed. Use another name |
+   | Error | Meaning | |---|---| | `unable to open database file` | There is no database in this folder. Check
+that you are in the repository folder | | `FileExistsError` | There is already a file with the name of the
+backup. It was not changed. Use another name |
 
    If the error is a different one, delete the incomplete backup before trying again.
 
@@ -185,8 +184,10 @@ without changing anything.
 | Create an administrative operator | `.venv\Scripts\python.exe -m app.cli create-operator` |
 | Change the password of either of them | `.venv\Scripts\python.exe -m app.cli reset-password` |
 
-`create-operator` does not need a new migration if the database already has the one of authentication. Both
-roles can register and consult customers and service orders. Field technicians cannot sign in yet.
+Creating accounts needs the latest migration, because each creation is recorded. If the database does not have
+it, the command explains that it is not updated, and saves nothing.
+
+Both roles can register and consult customers and service orders. Field technicians cannot sign in yet.
 
 These commands are a temporary solution for the prototype, because they need access to the computer
 ([DEC-013](docs/decisions.md#dec-013-user-account-management)).

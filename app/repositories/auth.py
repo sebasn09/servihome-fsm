@@ -72,6 +72,7 @@ def find_session(
     return session.execute(
         select(
             UserSession.id,
+            UserSession.user_id,
             UserSession.last_activity_at,
             UserSession.expires_at,
             UserCredential.username,

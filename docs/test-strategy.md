@@ -53,6 +53,8 @@ the main paths of the critical workflows, because they are slower and need more 
 | **Foreign keys** | TC-DB-003, TC-DB-008, TC-DB-009 | Integration and database | Invalid references and the deletion of a referenced user are rejected, and every connection enforces foreign keys |
 | **Authentication migration** | TC-DB-016 | Integration and database | The existing data is the same after upgrading and downgrading, and existing users have no credentials |
 | **Username restrictions** | TC-DB-017 to TC-DB-019 | Integration and database | Characters, length and uniqueness, also without the application. A NUL character cannot hide other text |
+| **Account events migration** | TC-DB-020 | Integration and database | With fictional users, customers, orders and history, the existing definitions, data and relationships are the same after upgrading and downgrading, and no events are invented |
+| **Account events restrictions** | TC-DB-021 to TC-DB-023 | Integration and database | Only the six approved actions, for users who exist and cannot be deleted |
 | **Order number** | TC-DB-004 | Integration and database | A repeated `order_number` is rejected |
 | **Persistence** | TC-DB-005 | Integration and database | Saved data is available from a new connection |
 | **Audit timestamps** | TC-DB-010, TC-DB-011 | Integration and database | Conversion to UTC, and rejection of values without a time zone |
@@ -66,9 +68,12 @@ the main paths of the critical workflows, because they are slower and need more 
 | **Failed registration** | TC-018-13 | Integration and database | NFR-004: nothing is saved when a registration fails |
 | **Administrator commands** | TC-016-01 to TC-016-13 | Integration and database | Creation, password reset and the end of its sessions in one transaction, rejected data, and a password that is never visible |
 | **Sign-in and sessions** | TC-016-14 to TC-016-28 | API | Sign-in, cookie, the same response for every rejection, both time limits, sign-out, and changes in the account before or during the sign-in |
-| **Permissions of each role** | TC-011-01 to TC-011-08 | API | The approved matrix in the six operations with data. Every operation has a permission and really enforces it, and one that is not declared is rejected. Rejections reveal and save nothing |
+| **Permissions of each role** | TC-011-01 to TC-011-08 | API | The approved matrix in the nine operations with data. Every operation has a permission and really enforces it, and one that is not declared is rejected. Rejections reveal and save nothing |
 | **Operators and role changes** | TC-016-38 to TC-016-43 | API | Sign-in and work of an operator, other roles, and role changes before, during and after the sign-in |
 | **Operator commands** | TC-016-44 to TC-016-48 | Integration and database | Creation, rejected data, and a reset that does not change the state or the role |
+| **Account consultation** | TC-016-49 to TC-016-52, TC-016-59 | API | What each role sees, the same response for a hidden account and a missing one, and responses and records without secrets |
+| **Technician creation** | TC-016-53 to TC-016-58, TC-016-63 | API | One account without credentials and one audit record in each creation. Rejected data, a failed audit, an account that cannot be read or a database without the migration save nothing |
+| **Audit of the commands** | TC-016-60 to TC-016-62 | Integration and database | One record without an actor in each creation. A failed audit or a missing table saves nothing, and is not explained as a repeated username |
 | **Attempt limits** | TC-016-29 to TC-016-37 | Unit, API | Limits for each username and address, the wait, attempts at the same time, and the maximum capacity |
 | **Passwords** | TC-N001-01 to TC-N001-16 | Unit | scrypt parameters, damaged or oversized hashes, length, Unicode, the weak password list and patterns |
 | **Protection of secrets** | TC-N001-17 to TC-N001-19 | API, integration and database | Passwords and tokens are not in the responses, the log, the database file or its errors |
@@ -123,8 +128,9 @@ Passing these tests does not mean that the customer has approved the criteria. T
 
 ### Planned coverage for account management
 
-These tests do not exist yet. They are part of the future implementation of
-[DEC-013](decisions.md#dec-013-user-account-management), together with those of permissions and visibility.
+Issue #47 implements [DEC-013](decisions.md#dec-013-user-account-management) in stages. The first one has
+tests for the migration, and for the failed transactions and the audit of account creation ([implemented
+tests](#implemented-tests)). The other tests of this table do not exist yet.
 
 | Area | What the tests must show |
 |---|---|
@@ -147,13 +153,13 @@ mean that the customer has approved the criteria.
 |---|---|---|
 | AC-011-1 | Partial. The role decides the access, but technicians have none yet | TC-011-05 |
 | AC-011-2 | Not covered. Technicians have no access to their orders yet | None |
-| AC-011-3 | Covered for the six current operations | TC-011-02 to TC-011-07 |
-| AC-011-4 | Partial. The six current operations follow DEC-012. The final matrix is pending (OQ-06) | TC-011-05, TC-011-06 |
+| AC-011-3 | Covered for the nine current operations | TC-011-02 to TC-011-07 |
+| AC-011-4 | Partial. The nine current operations follow DEC-012 and DEC-013. The final matrix is pending (OQ-06) | TC-011-05, TC-011-06 |
 | AC-016-1 | Partial. Only for administrators and administrative operators | TC-016-14, TC-016-38, TC-E2E-23, TC-E2E-45 |
 | AC-016-2, AC-016-9 | Covered | TC-016-16, TC-E2E-25 |
 | AC-016-3 | Covered | TC-016-22, TC-E2E-28 |
 | AC-016-4 | Covered. The test includes every endpoint, also future ones | TC-N001-20 |
-| AC-016-5, AC-016-6 | Not covered. They need account management | None |
+| AC-016-5, AC-016-6 | Partial. Only consulting accounts and creating technicians | TC-016-49 to TC-016-56, TC-011-05 |
 | AC-016-8 | Partial. Only for the administrative roles | TC-011-05, TC-E2E-45 |
 | AC-016-7, BR-030 | Covered. The test changes the account in the database, because the application cannot | TC-016-16, TC-016-25, TC-016-27 |
 | AC-N001-1 | Covered | TC-016-01, TC-N001-18 |

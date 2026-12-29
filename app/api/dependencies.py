@@ -36,3 +36,6 @@ def require_user(token: TokenDependency, session: SessionDependency) -> auth.Sig
     if active is None:
         raise not_authenticated()
     return active.user
+
+
+UserDependency = Annotated[auth.SignedInUser, Depends(require_user)]

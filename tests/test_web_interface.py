@@ -98,6 +98,8 @@ async def test_api_routes_are_preserved(client: AsyncClient) -> None:
         "/customers/{customer_id}": {"get"},
         "/orders": {"get", "post"},
         "/orders/{order_id}": {"get"},
+        "/users": {"get", "post"},
+        "/users/{user_id}": {"get"},
     }
     for address in ("/health", "/customers", "/orders", "/docs"):
         assert (await client.get(address)).status_code == 200

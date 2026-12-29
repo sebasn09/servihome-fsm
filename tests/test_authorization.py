@@ -44,6 +44,9 @@ EXPECTED: dict[Operation, tuple[str, set[str]]] = {
     ("POST", "/orders"): ("orders.create", ADMINISTRATIVE),
     ("GET", "/orders"): ("orders.consult_all", ADMINISTRATIVE),
     ("GET", "/orders/{order_id}"): ("orders.consult_all", ADMINISTRATIVE),
+    ("POST", "/users"): ("accounts.create", ADMINISTRATIVE),
+    ("GET", "/users"): ("accounts.consult", ADMINISTRATIVE),
+    ("GET", "/users/{user_id}"): ("accounts.consult", ADMINISTRATIVE),
 }
 ROLES = [
     "administrator",
@@ -56,10 +59,12 @@ ROLES = [
 # They need a session, but not a permission. Any new one needs approval.
 SESSION_ONLY = {("GET", "/auth/session")}
 SECRET = "Beatriz Inventada"
+# ID of the synthetic user. The `saved` fixture creates it, because the audit records refer to it.
+ACTOR_ID = 2
 
 
 def synthetic_user(role: str) -> SignedInUser:
-    return SignedInUser(username="synthetic", name="Synthetic User", role=role)
+    return SignedInUser(id=ACTOR_ID, username="synthetic", name="Synthetic User", role=role)
 
 
 @pytest.fixture
@@ -75,7 +80,7 @@ def act_as() -> Iterator[ActAs]:
 
 @pytest.fixture
 def saved(engine: Engine) -> None:
-    """A fictional customer and an order, both with the ID 1."""
+    """A fictional customer, an order and a technician, all with the ID 1, and the synthetic user."""
     with Session(engine) as session, session.begin():
         customer = Customer(name=SECRET, phone="000-7777", email=None)
         order = ServiceOrder(
@@ -92,6 +97,8 @@ def saved(engine: Engine) -> None:
             status="pending",
         )
         session.add(order)
+        session.add(User(id=1, name=SECRET, role="field_technician", is_active=True))
+        session.add(User(id=ACTOR_ID, name="Synthetic User", role="synthetic", is_active=True))
 
 
 def read_database(engine: Engine) -> dict[str, list[tuple]]:
@@ -130,12 +137,15 @@ def valid_body(operation: Operation) -> dict[str, object] | None:
             "description": "Descripción inventada",
             "priority": "low",
         },
+        ("POST", "/users"): {"name": "Técnico Ficticio"},
     }.get(operation)
 
 
 async def call(client: AsyncClient, operation: Operation, record_id: str = "1") -> Response:
     method, path = operation
-    address = path.replace("{customer_id}", record_id).replace("{order_id}", record_id)
+    address = path
+    for parameter in ("{customer_id}", "{order_id}", "{user_id}"):
+        address = address.replace(parameter, record_id)
     return await client.request(method, address, json=valid_body(operation))
 
 
@@ -153,11 +163,11 @@ async def find_bypasses(client: AsyncClient, application: FastAPI) -> set[Operat
 
 
 def test_every_operation_declares_its_permission() -> None:
-    """TC-011-01: the table has the six operations with data, and there are no others."""
+    """TC-011-01: the table has the nine operations with data, and there are no others."""
     operations = list_operations(app)
 
     assert [item for item, times in Counter(operations).items() if times > 1] == []
-    assert len(EXPECTED) == 6
+    assert len(EXPECTED) == 9
     assert set(operations) == set(EXPECTED) | SESSION_ONLY
     assert OPERATION_PERMISSIONS == {item: name for item, (name, _) in EXPECTED.items()}
 
@@ -256,7 +266,7 @@ async def test_denied_requests_reveal_and_change_nothing(
         for operation in EXPECTED
         for record_id in ("1", "999", "0", "x", "9" * 30)
     ]
-    for path in ("/customers", "/orders"):
+    for path in ("/customers", "/orders", "/users"):
         for body in ({}, {"name": ""}, {"customer_id": 999}, {"unknown": SECRET}, []):
             responses.append(await anonymous_client.post(path, json=body))
     responses.append(await anonymous_client.get("/customers", params={"search": SECRET}))

@@ -98,7 +98,8 @@ operations and the access of administrative operators
 account management or order history. Order history is now part of increment 4.
 
 The rules of account management are approved internally in
-[DEC-013](decisions.md#dec-013-user-account-management). It is not implemented.
+[DEC-013](decisions.md#dec-013-user-account-management). Issue #47 implements them in four stages. The state
+is in [PROJECT_STATUS.md](../PROJECT_STATUS.md).
 
 ## Implementation sequence
 

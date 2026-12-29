@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import auth, customers, health, orders
+from app.api import auth, customers, health, orders, users
 from app.core.config import Settings, load_settings
 from app.core.middleware import RequestSecurityMiddleware
 from app.services.login_limits import LoginLimits
@@ -32,6 +32,7 @@ def create_app(settings: Settings) -> FastAPI:
     application.include_router(auth.router)
     application.include_router(customers.router)
     application.include_router(orders.router)
+    application.include_router(users.router)
     application.mount("/static", StaticFiles(directory=STATIC_DIRECTORY), name="static")
     application.add_api_route("/", get_web_interface, include_in_schema=False)
     return application
@@ -39,7 +40,7 @@ def create_app(settings: Settings) -> FastAPI:
 
 async def handle_invalid_request(request: Request, error: RequestValidationError) -> Response:
     """The normal response includes what was sent, which could be a password."""
-    if request.url.path.startswith("/auth/"):
+    if request.url.path.startswith(("/auth/", "/users")):
         return JSONResponse({"detail": "Invalid request"}, 422)
     return await request_validation_exception_handler(request, error)
 

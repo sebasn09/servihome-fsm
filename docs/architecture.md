@@ -165,7 +165,7 @@ How the operator's confirmation is sent to the API is TBD, as part of the endpoi
 | `GET /customers` | List the customers in order of registration. `search` filters by part of the name or phone | 200 with a list, which can be empty |
 | `GET /customers/{customer_id}` | Return one customer | 200, 404 if it does not exist, 422 if the ID is not a 64-bit integer |
 
-The customer and order endpoints need a [session](#authentication-and-sessions), and the
+The customer, order and account endpoints need a [session](#authentication-and-sessions), and the
 [permission](#authorization) of the operation. Without a session they return 401. With a session without
 permission, they return 403 with `Not allowed`, before checking the fields or looking for the record.
 
@@ -218,10 +218,31 @@ The session has the `username` and `name` of the user, and `expires_in`: the sec
 more activity. Any request can also get the responses 400 or 403 of the [request
 checks](#authentication-and-sessions).
 
+#### Accounts
+
+| Endpoint | Purpose | Responses |
+|---|---|---|
+| `POST /users` | Create an active technician with `name` | 201 with the account, 422 if the input is not valid |
+| `GET /users` | List the accounts that the user can see, ordered by ID | 200 with a list, which can be empty |
+| `GET /users/{user_id}` | Return one account | 200, 404 if it does not exist or the user cannot see it, 422 if the ID is not a 64-bit integer |
+
+They implement the first stage of [DEC-013](decisions.md#dec-013-user-account-management):
+
+- **Visibility:** administrators see every account. Operators only see those of field technicians, also the
+  inactive ones.
+- **Input:** only `name`, without the spaces around it. The backend sets the role and the state, so any other
+  field, such as `role`, is rejected with 422.
+- **Output:** `id`, `name`, `role`, `is_active`, `username`, `created_at` and `updated_at`. `username` is null
+  for the accounts without credentials. The password hash is never read.
+- **Transactions:** the account and its audit record are saved together, or neither of them is.
+- **Repeated names:** two technicians can have the same name. Accepted for this increment.
+- **Database without the third migration:** accounts can be consulted, but creating one fails and saves
+  nothing. The same happens with `create-admin` and `create-operator`.
+
 ### Web interface
 
-The administrative interface covers the customer and service order endpoints above. It is served by the
-same application, so its requests have the same origin:
+The administrative interface covers the customer and service order endpoints above, but not the account ones
+yet. It is served by the same application, so its requests have the same origin:
 
 | Address | Content |
 |---|---|
@@ -523,14 +544,17 @@ Audit entries for service orders. The history is append-only through the applica
 
 #### account_events
 
-Approved in [DEC-013](decisions.md#dec-013-user-account-management), which has its columns and rules, but **not
-implemented yet**. It records the changes of accounts, separately from `order_history`.
+Audit records of the changes of accounts, separately from `order_history`. The columns and rules are in
+[DEC-013](decisions.md#dec-013-user-account-management). Only the creation of accounts is recorded for now,
+from the API and from the local commands. The other actions are already allowed values, for the next stages of
+Issue #47.
 
 ### Physical implementation
 
 The models are in `app/models/`, and the first migration (`36ea922a0e71`) creates the four tables of DEC-003.
-The second one (`6e27a0789fee`) adds `user_credentials` and `user_sessions`, without changing the others. The
-approved conventions are in [DEC-006](decisions.md#dec-006-database-conventions).
+The second one (`6e27a0789fee`) adds `user_credentials` and `user_sessions`, and the third one
+(`f03e45b68996`) adds `account_events`. Neither changes the other tables. The approved conventions are in
+[DEC-006](decisions.md#dec-006-database-conventions).
 
 | Conceptual type | SQLAlchemy type | Notes |
 |---|---|---|
@@ -544,8 +568,9 @@ approved conventions are in [DEC-006](decisions.md#dec-006-database-conventions)
 
 - **Engine and sessions:** `app/core/database.py` creates the engine, enables foreign keys on every
   connection and provides the sessions.
-- **Constraints:** primary keys, six foreign keys, required attributes, the unique `order_number`, `username`
-  and `token_hash`, a positive `estimated_duration`, and the characters and length of `username`. Constraints
+- **Constraints:** primary keys, eight foreign keys, required attributes, the unique `order_number`, `username`
+  and `token_hash`, a positive `estimated_duration`, the characters and length of `username`, and the actions of
+  `account_events`. Constraints
   have explicit names, so later migrations can change them.
 - **Timestamps:** the application sets `created_at`, and changes `updated_at` when a record is modified
   through SQLAlchemy.
@@ -553,8 +578,8 @@ approved conventions are in [DEC-006](decisions.md#dec-006-database-conventions)
   in cascade.
 
 The database does not restrict empty text, text length, or the values of `role`, `service_category`,
-`priority`, `status` and `action` (DEC-006). The only index besides those of the primary keys and the unique
-attributes is the one of `user_sessions.user_id`.
+`priority`, `status` and the `action` of `order_history` (DEC-006). The only index besides those of the
+primary keys and the unique attributes is the one of `user_sessions.user_id`.
 
 ### Data integrity considerations
 
@@ -563,7 +588,7 @@ logic, so the service layer applies them.
 
 | Consideration | Applied by |
 |---|---|
-| Primary keys, foreign keys, required attributes, unique attributes, a positive `estimated_duration`, and the characters and length of `username` | Database |
+| Primary keys, foreign keys, required attributes, unique attributes, a positive `estimated_duration`, the characters and length of `username`, and the actions of `account_events` | Database |
 | When an assignment is made, the user must be an active and eligible technician (BR-033). A foreign key only guarantees that the user exists | Service layer |
 | A confirmed assignment has a technician, date, start time and estimated duration (BR-003) | Service layer |
 | An order cannot change to Completed without `completion_notes` (FR-013, BR-039) | Service layer |
@@ -642,10 +667,14 @@ approval (OQ-06). Only administrators and administrative operators can sign in.
 
 | File | Responsibility |
 |---|---|
-| `app/services/permissions.py` | Roles, their permissions, and which ones can sign in |
+| `app/services/permissions.py` | Roles, their permissions, which ones can sign in, and which accounts each one can see |
 | `app/api/authorization.py` | Permission of each operation, and the check that the routers with data use |
 
 The check includes the one of the session. An operation that is not in the table is rejected for every role.
+
+For the accounts there are two different checks. The permission decides if the role can use the operation (403).
+The visibility decides which accounts it can see, and is part of the query (404). A role without a rule of
+visibility sees none.
 
 ### Authentication and sessions
 
@@ -681,7 +710,7 @@ that cannot be read gets 422 instead of 401. It does not reach the services or t
 that the JSON is not valid. Valid JSON with invalid fields gets 401.
 
 **Validation errors:** the usual 422 response repeats what was sent, which could be a password. The `/auth/`
-endpoints only return `Invalid request`.
+and `/users` endpoints only return `Invalid request`.
 
 **Response headers:** every response, except an unexpected error 500, has `X-Content-Type-Options: nosniff`
 and `X-Frame-Options: DENY`. All these except the page and its files also have `Cache-Control: no-store`.
@@ -692,11 +721,15 @@ and `X-Frame-Options: DENY`. All these except the page and its files also have `
 
 - **Local mode without encryption:** it is only for the same computer. Its cookie is not `Secure`.
 - **Same access for both administrative roles:** an operator can do the same as an administrator in the
-  application. The other roles cannot sign in.
-- **Account management:** accounts cannot be listed, edited or deactivated from the application, and users
-  cannot change their own password. There is no second authentication factor. Creating accounts and resetting
-  passwords with local commands is temporary ([DEC-013](decisions.md#dec-013-user-account-management)).
-- **Password reset:** it ends the open sessions, but the account stays active. It is not a way to deactivate it.
+  application, except consulting the accounts that are not of technicians. The other roles cannot sign in.
+- **Account management:** accounts can only be consulted, and those of technicians created, through the API.
+  They cannot be edited or deactivated, and users cannot change their own password. There is no second
+  authentication factor. Creating accounts and resetting passwords with local commands is temporary
+  ([DEC-013](decisions.md#dec-013-user-account-management)).
+- **Account IDs:** they are consecutive, so an operator can notice gaps and suppose that other accounts exist,
+  but not whose they are. Accepted for this increment.
+- **Password reset:** it is not in the audit records yet. It ends the open sessions, but the account stays
+  active. It is not a way to deactivate it.
 - **Changes made directly in the database:** a new role or state applies to the next request, but the sessions
   are not deleted. If the account is reactivated, or gets its previous role again, a session that has not
   expired works again. Resetting the password before that deletes them, but only for administrators and

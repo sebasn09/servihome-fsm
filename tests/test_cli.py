@@ -7,12 +7,14 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from alembic import command as migrations
+from alembic.config import Config
 from sqlalchemy import Engine, event, select, text
 from sqlalchemy.orm import Session
 
 from app import cli
 from app.core.security import verify_password
-from app.models import User, UserCredential, UserSession
+from app.models import AccountEvent, User, UserCredential, UserSession
 from app.services import auth
 
 Run = Callable[..., int]
@@ -405,3 +407,84 @@ def test_technician_accounts_cannot_be_created(capsys: pytest.CaptureFixture[str
         with pytest.raises(SystemExit) as error:
             cli.main(arguments)
         assert error.value.code == 2
+
+
+def count_records(engine: Engine, *tables: str) -> list[int]:
+    with Session(engine) as session:
+        return [session.scalar(text(f"SELECT count(*) FROM {table}")) for table in tables]
+
+
+@pytest.mark.parametrize("command", ["create-admin", "create-operator"])
+def test_creation_is_recorded_once(run: Run, engine: Engine, command: str) -> None:
+    """TC-016-60: each command adds one audit record without an actor, and a rejected one adds none."""
+    password = new_password()
+    start = datetime.now(UTC)
+
+    assert run(command, "Ana Ficticia", "ana.ficticia", hidden=(password,) * 2) == 0
+
+    user_id, password_hash = saved_credential(engine, "ana.ficticia")
+    with Session(engine) as session:
+        record = session.scalars(select(AccountEvent)).one()
+        assert (record.actor_id, record.account_id, record.action) == (None, user_id, "created")
+        assert start <= record.created_at <= datetime.now(UTC)
+        saved = str(session.execute(text("SELECT * FROM account_events")).all())
+    for value in (password, password_hash, "ana.ficticia"):
+        assert value not in saved
+
+    assert run(command, "Otra Ficticia", "ana.ficticia", hidden=(new_password(),) * 2) == 1
+    assert run(command, "Otra Ficticia", "otra.ficticia", hidden=("short", "short")) == 1
+    assert count_records(engine, "users", "user_credentials", "account_events") == [1, 1, 1]
+
+
+@pytest.mark.parametrize("command", ["create-admin", "create-operator"])
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "INSERT INTO missing_table VALUES (1)",
+        # An integrity error, as the one of a repeated username.
+        "INSERT INTO account_events (account_id, action, created_at) VALUES (999, 'created', 0)",
+    ],
+    ids=["operational", "integrity"],
+)
+def test_failed_audit_undoes_the_creation(
+    run: Run, engine: Engine, capsys: pytest.CaptureFixture[str], command: str, statement: str
+) -> None:
+    """TC-016-61: without the audit record nothing is saved, and the username is not blamed."""
+    password = new_password()
+
+    def fail(_connection, cursor, sql, *_) -> None:
+        if sql.startswith("INSERT INTO account_events"):
+            cursor.execute(statement)
+
+    event.listen(engine, "before_cursor_execute", fail)
+    try:
+        assert run(command, "Ana Ficticia", "ana.ficticia", hidden=(password,) * 2) == 1
+    finally:
+        event.remove(engine, "before_cursor_execute", fail)
+
+    output = capsys.readouterr()
+    assert "database is not available" in output.err
+    assert "already in use" not in output.err
+    assert password not in output.out + output.err and "scrypt" not in output.out + output.err
+    assert count_records(engine, "users", "user_credentials", "account_events") == [0, 0, 0]
+    assert run(command, "Ana Ficticia", "ana.ficticia", hidden=(password,) * 2) == 0
+
+
+@pytest.mark.parametrize("command", ["create-admin", "create-operator"])
+def test_creation_before_the_migration(
+    run: Run,
+    engine: Engine,
+    alembic_config: Config,
+    capsys: pytest.CaptureFixture[str],
+    command: str,
+) -> None:
+    """TC-016-62: without the audit table nothing is saved, and the message explains the reason."""
+    migrations.downgrade(alembic_config, "6e27a0789fee")
+    capsys.readouterr()
+
+    assert run(command, "Ana Ficticia", "ana.ficticia", hidden=(new_password(),) * 2) == 1
+
+    output = capsys.readouterr()
+    assert "not updated" in output.err
+    assert "already in use" not in output.err
+    assert count_records(engine, "users", "user_credentials") == [0, 0]

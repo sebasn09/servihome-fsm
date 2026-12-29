@@ -11,11 +11,11 @@ Project context and development guidelines for Claude.
   functional, for learning and portfolio purposes.
 - **Current phase:** Sprint 2. In Sprint 1, the development environment (Issue #22), the FastAPI application
   with a health check (Issue #24), the database foundation (Issue #28), customer registration and lookup
-  (Issue #30), basic service order creation and lookup (Issue #32), and the initial administrative web interface
-  (Issue #34) were authorized. In Sprint 2, the end-to-end tests (Issue #36), running them in GitHub Actions
-  (Issue #38), authentication for administrators (Issue #41), and role-based authorization with access for
-  administrative operators (Issue #43) are authorized. See [Implementation
-  authorization](#implementation-authorization).
+  (Issue #30), basic service order creation and lookup (Issue #32), and the initial administrative web
+  interface (Issue #34) were authorized. In Sprint 2, the end-to-end tests (Issue #36), running them in GitHub
+  Actions (Issue #38), authentication for administrators (Issue #41), and role-based authorization with access
+  for administrative operators (Issue #43), and account management (Issue #47), in stages, are authorized. See
+  [Implementation authorization](#implementation-authorization).
 
 ## Team
 
@@ -65,12 +65,13 @@ Read the relevant document before working on a task:
   Engineer. Implement only what the assigned issue covers.
 - The authorized endpoints are the health check (Issue #24), customer registration, listing, search and
   retrieval (Issue #30), service order creation, listing and retrieval (Issue #32), and sign-in, session and
-  sign-out (Issue #41). The four models in DEC-003 and their first migration (Issue #28), and the credentials
-  and sessions in DEC-011 with theirs (Issue #41), are authorized. The web interface at `/` and its files in
-  `/static` are authorized for those endpoints only (Issue #34). Other business logic and endpoints, including
-  editing or deleting records, duplicate detection, assignment and status changes, account management, access
-  for technicians, other permissions (DEC-012), and any change to the models or migrations need an issue that
-  authorizes each one.
+  sign-out (Issue #41), and the ones of Issue #47, only in the stage that is authorized
+  ([PROJECT_STATUS.md](PROJECT_STATUS.md)). The four models in DEC-003 and their first migration (Issue #28),
+  and the credentials and sessions in DEC-011 with theirs (Issue #41), and `account_events` with its own
+  (Issue #47), are authorized. The web interface at `/` and its files in `/static` are authorized for those
+  endpoints only (Issue #34). Other business logic and endpoints, including editing or deleting records,
+  duplicate detection, assignment and status changes, access for technicians, other permissions (DEC-012), and
+  any change to the models or migrations need an issue that authorizes each one.
 - Do not implement functionality that depends on an open decision in `docs/mvp-scope.md`.
 - Do not add or update dependencies without justification and approval.
 - Docker is deferred to a later task. Continuous deployment is not authorized.
@@ -139,7 +140,7 @@ Follow the structure of the customer functionality:
 ### Authentication
 
 The approved rules are in `docs/decisions.md` (DEC-011 and DEC-012). DEC-013 has the rules of account
-management, which is not authorized for implementation yet.
+management, implemented in stages.
 
 - Every new endpoint with data needs a permission (DEC-012): use `dependencies=[Depends(authorize)]` in its
   router, and add its method and path to `OPERATION_PERMISSIONS` in `app/api/authorization.py`. Never use only
@@ -147,6 +148,11 @@ management, which is not authorized for implementation yet.
   and a change in `SESSION_ONLY` in `tests/test_authorization.py` or `PUBLIC` in `tests/test_auth.py`.
 - Do not change the permissions, or the roles that can sign in, without approval. Never enable technicians in
   the application to test them: use the synthetic user in `tests/test_authorization.py`.
+- Which accounts each role can see is in `visible_account_roles()`, and is part of the query. A hidden account
+  and a missing one must have the same 404.
+- Add the audit record of an account change in the same transaction, with `add_event()` in
+  `app/repositories/accounts.py`. Never add functions that change or delete these records.
+- Generate the migrations with an isolated database. By default, Alembic uses `servihome.db`.
 - A future role change, deactivation or reactivation must delete the sessions of the account and add its audit
   record in the same transaction. Never put passwords, hashes, session IDs or tokens in an audit record.
 - Never write passwords, tokens or their hashes in responses, logs, errors or the browser storage.

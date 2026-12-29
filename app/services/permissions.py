@@ -17,6 +17,9 @@ class Permission(StrEnum):
     CONSULT_CUSTOMERS = "customers.consult"
     CREATE_ORDERS = "orders.create"
     CONSULT_ALL_ORDERS = "orders.consult_all"
+    # Which accounts each role can see is in visible_account_roles().
+    CONSULT_ACCOUNTS = "accounts.consult"
+    CREATE_ACCOUNTS = "accounts.create"
 
 
 PERMISSIONS: Mapping[Role, frozenset[Permission]] = {
@@ -26,6 +29,8 @@ PERMISSIONS: Mapping[Role, frozenset[Permission]] = {
             Permission.CONSULT_CUSTOMERS,
             Permission.CREATE_ORDERS,
             Permission.CONSULT_ALL_ORDERS,
+            Permission.CONSULT_ACCOUNTS,
+            Permission.CREATE_ACCOUNTS,
         }
     ),
     Role.ADMINISTRATIVE_OPERATOR: frozenset(
@@ -34,6 +39,8 @@ PERMISSIONS: Mapping[Role, frozenset[Permission]] = {
             Permission.CONSULT_CUSTOMERS,
             Permission.CREATE_ORDERS,
             Permission.CONSULT_ALL_ORDERS,
+            Permission.CONSULT_ACCOUNTS,
+            Permission.CREATE_ACCOUNTS,
         }
     ),
     # Access to their own orders needs a check of each order, which does not exist yet.
@@ -47,3 +54,13 @@ SIGN_IN_ROLES = frozenset({Role.ADMINISTRATOR, Role.ADMINISTRATIVE_OPERATOR})
 def is_allowed(role: str, permission: Permission | None) -> bool:
     """Whether a role has a permission. An unknown role, or no permission, is always denied."""
     return permission is not None and permission in PERMISSIONS.get(role, frozenset())
+
+
+def visible_account_roles(role: str) -> frozenset[str] | None:
+    """Roles of the accounts that a role can see, or None if it can see all of them."""
+    if role == Role.ADMINISTRATOR:
+        return None
+    if role == Role.ADMINISTRATIVE_OPERATOR:
+        return frozenset({Role.FIELD_TECHNICIAN})
+    # Any other role sees nothing.
+    return frozenset()
