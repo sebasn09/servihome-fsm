@@ -82,9 +82,10 @@ customer information, service details, address, priority and scheduling informat
 | **Open questions** | OQ-01 |
 
 **Description:** The system validates required information before creating a service order and
-informs the operator when mandatory information is missing or invalid. The fields and values used in
-the initial increment are in [DEC-008](decisions.md#dec-008-service-order-creation), pending customer
-approval. Requests with fields that are not part of the creation contract are also rejected.
+informs the operator when mandatory information is missing or invalid. Scheduling information is optional when
+an order is created (BR-002). The fields and values used in the initial increment are in
+[DEC-008](decisions.md#dec-008-service-order-creation), pending customer approval. Requests with fields that
+are not part of the creation contract are also rejected.
 
 **Acceptance criteria:**
 
@@ -115,13 +116,17 @@ Preliminary detection conditions, which must all be met
 - The normalized addresses match.
 - The service categories match.
 - The existing order is still active. Completed and canceled orders are excluded
-  ([IED-02](#internal-engineering-decisions)). The classification of the other statuses is TBD.
+  ([IED-02](#internal-engineering-decisions)). Pending, Assigned, On the way and In progress are active
+  (BR-007).
+
+The address has three components: municipality, normalized primary address and complement. A missing
+complement can also cause a warning (BR-006, BR-007), but when is TBD (BQ-02).
 
 Common Colombian address variations are normalized using `Cll` for Calle and `Cr` for Carrera.
 
 **Acceptance criteria:**
 
-- **AC-003-1** *(pending OQ-02, OQ-27)*: When a new order meets all the detection conditions against an
+- **AC-003-1** *(pending OQ-02)*: When a new order meets all the detection conditions against an
   existing order, the operator is warned before the new order is created.
 - **AC-003-2:** When all three detection conditions are met, different customer names do not prevent
   the warning.
@@ -181,7 +186,7 @@ technicians.
 | | |
 |---|---|
 | **Source** | Customer discovery |
-| **Traceability** | [Requested MVP](project-overview.md#initial-customer-requested-mvp): service status tracking. [Customer priority](project-overview.md#customer-priorities): provide visibility into current service statuses. The status list comes from the original customer conversation and is not recorded in the overview (OQ-19) |
+| **Traceability** | [Requested MVP](project-overview.md#initial-customer-requested-mvp): service status tracking. [Customer priority](project-overview.md#customer-priorities): provide visibility into current service statuses. The [status list](project-overview.md#service-statuses) comes from the original customer conversation (OQ-19) |
 | **Priority** | High (preliminary) |
 | **Approval status** | Customer-requested, pending formal customer approval |
 | **Related requirements** | FR-003, FR-007, FR-008, FR-011, FR-012, FR-013, FR-014, FR-015, FR-017 |
@@ -197,8 +202,9 @@ technicians.
 - Canceled
 - Rescheduled
 
-Allowed transitions and rescheduling behavior are TBD and will be defined in
-[business-rules.md](business-rules.md).
+This is the list that the customer described. The team proposes to remove Rescheduled, because rescheduling is
+an event and not a status (BR-010, BR-015). The customer has not approved it (BQ-12). The proposed transitions
+are in [business-rules.md](business-rules.md#transition-matrix).
 
 **Acceptance criteria:**
 
@@ -299,6 +305,9 @@ reporting.
 start time and estimated service duration. It notifies the operator when a proposed assignment
 overlaps with an existing active assignment of the same technician.
 
+A conflict prevents the assignment, without an override, and consecutive intervals are allowed (BR-020 to
+BR-022). These rules are internal, pending customer approval.
+
 Route optimization and travel time calculations are not included in the preliminary proposal.
 
 **Acceptance criteria:**
@@ -309,8 +318,8 @@ Route optimization and travel time calculations are not included in the prelimin
 - **AC-010-3:** An overlap with an assignment of a different technician is not reported as a
   conflict.
 - **AC-010-4:** The validation also applies to reassignments.
-- **AC-010-5** *(pending OQ-05)*: After a conflict is notified, the assignment is either prevented
-  or allowed through an authorized override, as approved.
+- **AC-010-5** *(pending customer approval of BR-021)*: After a conflict is notified, the assignment is
+  prevented.
 
 ### FR-011: Role-based access control
 
@@ -469,7 +478,9 @@ deactivated accounts cannot access the system.
 The authentication and account recovery mechanisms are defined internally in
 [DEC-011](decisions.md#dec-011-authentication-and-sessions) and
 [DEC-012](decisions.md#dec-012-role-based-authorization), only for administrators and administrative
-operators. Detailed account management permissions are TBD.
+operators. Who can manage each account is defined internally in
+[DEC-013](decisions.md#dec-013-user-account-management) and BR-027 to BR-033. It also defines the
+credentials after a reactivation, and the record of account changes. It is not implemented yet.
 
 **Acceptance criteria:**
 
@@ -503,8 +514,8 @@ operators. Detailed account management permissions are TBD.
 history is preserved when modifications occur, relevant duplicate detection and scheduling rules
 are reevaluated when applicable, and role-based permissions are enforced for each operation.
 
-Allowed modifications, cancellation restrictions, rescheduling behavior and conflict handling are
-TBD and will be defined in Issue #3.
+The preliminary [modification policy](business-rules.md#modification-policy) is internal, pending customer
+approval. Its open details are in OQ-30.
 
 **Acceptance criteria:**
 
@@ -694,7 +705,7 @@ separate documentation task (OQ-20).
 | ID | Decision | Replaces | Affects | Still TBD |
 |---|---|---|---|---|
 | IED-01 | All three duplicate detection conditions must be satisfied simultaneously. | A-01 | FR-003 | None |
-| IED-02 | Completed and canceled orders are excluded from active duplicate detection. | A-02 | FR-003 | Classification of the other statuses (OQ-27) |
+| IED-02 | Completed and canceled orders are excluded from active duplicate detection. | A-02 | FR-003 | None. The other statuses are active (BR-007) |
 | IED-03 | Customer confirmation must remain independent of the service order status. | A-03 | FR-006, FR-015 | None |
 | IED-04 | A technician must lose access to an order when it is reassigned to another technician. | A-04 | FR-005, FR-008 | Historical access exceptions, if required (OQ-28) |
 
@@ -703,46 +714,38 @@ separate documentation task (OQ-20).
 The [open questions in the project overview](project-overview.md#open-questions), including
 historical data access and the scope of monthly reports, also remain open.
 
-Questions keep their original ID when their state changes:
+Questions keep their original ID when their state changes. "Partially resolved" means that the team has an
+internal answer. It is not a customer approval. The `BQ` questions are in
+[business-rules.md](business-rules.md#open-questions), and the `MQ` ones in
+[mvp-scope.md](mvp-scope.md#blocking-decisions).
 
 | State | Questions |
 |---|---|
 | **Resolved** | OQ-23, OQ-24 |
-| **Partially resolved** | OQ-01, OQ-03, OQ-06, OQ-10, OQ-11, OQ-19, OQ-20, OQ-21, OQ-22, OQ-25, OQ-29 |
-| **Open** | OQ-02, OQ-04, OQ-05, OQ-07 to OQ-09, OQ-12 to OQ-18, OQ-26 to OQ-28, OQ-30 to OQ-34 |
+| **Partially resolved** | OQ-01, OQ-03 to OQ-07, OQ-10 to OQ-15, OQ-18 to OQ-22, OQ-25, OQ-27, OQ-29 to OQ-32 |
+| **Open** | OQ-02, OQ-08, OQ-09, OQ-16, OQ-17, OQ-26, OQ-28, OQ-33, OQ-34 |
 
 ### Pending definition or approval
 
 | ID | Question | Affects | Answer |
 |---|---|---|---|
 | OQ-02 | Does the customer approve the detailed duplicate detection rules? | FR-003 | TBD |
-| OQ-04 | Which status transitions are allowed, and how does rescheduling work? To be addressed in Issue #3. | FR-005, FR-006, FR-017 | TBD |
-| OQ-05 | Should a scheduling conflict prevent the assignment or allow an authorized override? If so, who can authorize it? | FR-010, FR-017 | TBD |
-| OQ-07 | Is at least one photograph mandatory? What are the exceptions, supported formats and storage limits? | FR-014 | TBD |
 | OQ-08 | Does the customer approve the on-screen signature and exception handling? Do any legal requirements apply? | FR-015 | TBD |
 | OQ-09 | Is a mobile-responsive web interface approved, and are native applications confirmed as excluded? | FR-008 | TBD |
-| OQ-27 | Which statuses, besides completed and canceled, count as active or inactive for duplicate detection? To be addressed in Issue #3. | FR-003, FR-017 | TBD |
 | OQ-28 | Are exceptions needed so that a technician can consult orders that were reassigned to someone else? | FR-005, FR-008 | TBD |
-| OQ-30 | Which information can be modified, and in which statuses? What restricts cancellation? Which changes trigger a new duplicate or scheduling check, and what can the operator do after a warning? To be addressed in Issue #3. | FR-017 | TBD |
 | OQ-34 | Should the customer search ignore accents and the case of accented letters, so that "elida" or "élida" finds "Élida"? The Lead Engineer approved the current behavior for the initial MVP increment: only the case of unaccented letters is ignored. | FR-018 | TBD |
 
 ### Ambiguities
 
 | ID | Question | Affects | Answer |
 |---|---|---|---|
-| OQ-12 | Is scheduling information required when an order is created? Does it include the estimated duration, and what happens if an order is assigned without it? | FR-001, FR-005, FR-010 | TBD |
-| OQ-13 | Which statuses make an assignment active? Does an assignment that starts exactly when another ends count as an overlap? | FR-010 | TBD |
-| OQ-14 | Which statuses can each role set? Can administrative users complete an order, and do the notes and photograph requirements then apply? | FR-006, FR-008, FR-013, FR-014 | TBD |
-| OQ-15 | Which modifications are relevant to the history, and who can consult it? | FR-012 | TBD |
 | OQ-16 | Which records and fields are exported, and can the operator filter them? | FR-009 | TBD |
 | OQ-17 | Does "service information" include anything besides notes, photographs and customer confirmation? | FR-008 | TBD |
-| OQ-18 | How is a pending confirmation resolved after the technician leaves? Is a customer who refuses to sign treated like one who is unavailable? | FR-015 | TBD |
 
 ### Inconsistencies
 
 | ID | Finding | Question | Affects | Answer |
 |---|---|---|---|---|
-| OQ-32 | "Rescheduled" is a service status, but FR-017 also defines rescheduling as an operation. An order has a single status, so "Rescheduled" would replace its previous one, such as "Assigned". | Does a rescheduled order keep this status, or does it return to another one? To be addressed in Issue #3. | FR-006, FR-017 | TBD |
 | OQ-33 | FR-016 and FR-017 have a high preliminary priority, but the priorities of FR-011 and FR-012, which they rely on, are TBD. | Should the priorities be aligned? | FR-011, FR-012, FR-016, FR-017 | TBD |
 
 ### Missing information
@@ -750,7 +753,6 @@ Questions keep their original ID when their state changes:
 | ID | Gap | Question | Affects | Answer |
 |---|---|---|---|---|
 | OQ-26 | The final MVP scope is undefined, and most requirements are internal proposals. It stays open until the customer approves the final scope. | Which internal proposals belong in the MVP? | FR-002, FR-004, FR-007, FR-010 to FR-017 | TBD |
-| OQ-31 | The effect of deactivating a technician's account on their assigned orders is undefined. | What happens to those orders? | FR-005, FR-016 | TBD |
 
 ### Partially resolved questions
 
@@ -758,15 +760,27 @@ Questions keep their original ID when their state changes:
 |---|---|---|---|---|
 | OQ-01 | Which fields are mandatory, and what makes each one invalid? | The fields and their validation are defined for the initial increment in [DEC-008](decisions.md#dec-008-service-order-creation). | Customer approval. | FR-002 |
 | OQ-03 | What is the final service order identifier format? | `SRV-00001`, with a minimum of five digits (DEC-008). | Customer approval. | FR-004 |
-| OQ-06 | What is the final permission matrix, including equivalent permissions for Carlos and Laura and restrictions on permanent deletion? | The permissions of the six implemented operations are approved in [DEC-012](decisions.md#dec-012-role-based-authorization). Technicians have none until their access can be limited to their own orders. | Customer approval. The actions that are TBD in the [preliminary matrix](business-rules.md#permission-matrix), and account management (BQ-09, BQ-10). | FR-011, FR-016, FR-017 |
+| OQ-04 | Which status transitions are allowed, and how does rescheduling work? | The normal transitions and rescheduling are defined (BR-010 to BR-018). | Customer approval. Exceptional transitions (BQ-03) and services already underway (BQ-04). | FR-005, FR-006, FR-017 |
+| OQ-05 | Should a scheduling conflict prevent the assignment or allow an authorized override? If so, who can authorize it? | A conflict prevents the assignment, without an override. It is resolved by rescheduling or choosing another technician (BR-021, BR-022). | Customer approval. | FR-010, FR-017 |
+| OQ-06 | What is the final permission matrix, including equivalent permissions for Carlos and Laura and restrictions on permanent deletion? | The permissions of the six implemented operations are approved in [DEC-012](decisions.md#dec-012-role-based-authorization). Technicians have none until their access can be limited to their own orders. The rules of account management are in [DEC-013](decisions.md#dec-013-user-account-management). | Customer approval. The actions that are TBD in the [preliminary matrix](business-rules.md#permission-matrix). | FR-011, FR-016, FR-017 |
+| OQ-07 | Is at least one photograph mandatory? What are the exceptions, supported formats and storage limits? | Photographs are required (BR-040), but not in the MVP (MQ-08). | Customer approval. Exceptions, formats and storage limits. | FR-014 |
 | OQ-10 | Which address variations must be recognized besides Calle and Carrera? How are different units at the same address, such as apartments, treated? | The initial increment only normalizes repeated spaces, and Calle, Cll, Carrera and Cr when they are the first word of the address. The address complement is a separate field (DEC-008). | Other street types and abbreviations, such as Cra or Kr. Street types after the first word. Normalization of the municipality and complement. | FR-003 |
 | OQ-11 | What are the valid service categories and order priorities? | Five categories and four priorities are approved internally (DEC-008). | Customer approval. | FR-001, FR-003 |
-| OQ-19 | The seven statuses are attributed to discovery, but the project overview does not record them. | The statuses come from the original customer conversation. | Traceability gap: the project overview does not contain the complete status list. | FR-006 |
-| OQ-20 | Four requirements cite internal engineering decisions, but [decisions.md](decisions.md) records none. | The decisions will be consolidated in a separate documentation task. | The consolidation itself. | FR-003, FR-010, FR-011, FR-015 |
+| OQ-12 | Is scheduling information required when an order is created? Does it include the estimated duration, and what happens if an order is assigned without it? | Scheduling is optional when an order is created. The date, start time and estimated duration are required to assign it (BR-002, BR-003). | Customer approval. | FR-001, FR-005, FR-010 |
+| OQ-13 | Which statuses make an assignment active? Does an assignment that starts exactly when another ends count as an overlap? | Consecutive intervals do not overlap (BR-020). | Customer approval. Statuses that make an assignment active. | FR-010 |
+| OQ-14 | Which statuses can each role set? Can administrative users complete an order, and do the notes and photograph requirements then apply? | Technicians perform the transitions from On the way to Completed. Administrative users assign orders and manage exceptions (BR-011, BR-013). | Customer approval. Whether administrative users can perform the transitions of the technician, or waive a requirement (BQ-05). | FR-006, FR-008, FR-013, FR-014 |
+| OQ-15 | Which modifications are relevant to the history, and who can consult it? | The recorded data and the protection of the entries are defined (BR-045 to BR-049). | Customer approval. Relevant modifications (BQ-07), who can consult the history, and who can add corrections. | FR-012 |
+| OQ-18 | How is a pending confirmation resolved after the technician leaves? Is a customer who refuses to sign treated like one who is unavailable? | A rejection is different from an absence, and neither automatically prevents the technical completion (BR-042, BR-043). | Customer approval. Later changes of the confirmation, and refusals without dissatisfaction (BQ-13). | FR-015 |
+| OQ-19 | The seven statuses are attributed to discovery, but the project overview does not record them. | The statuses come from the original customer conversation, and are recorded in the [overview](project-overview.md#service-statuses). | Customer approval to remove Rescheduled (BQ-12). | FR-006 |
+| OQ-20 | Four requirements cite internal engineering decisions, but `decisions.md` recorded none. | [decisions.md](decisions.md#internal-decisions-recorded-in-the-requirements) now lists them. | Customer approval. | FR-003, FR-010, FR-011, FR-015 |
 | OQ-21 | Three roles are proposed, but two may have the same permissions. The 8 technicians and Laura account for 9 of the 12 employees. | Separate roles for Carlos and Laura are intentional, even with potentially equivalent permissions. | Final permissions (OQ-06) and access for other employees. | FR-011 |
 | OQ-22 | The administrative portal is an internal proposal, but it addresses two high customer priorities. | The classification as an internal solution proposal is correct. | Customer approval of the portal. | FR-007 |
 | OQ-25 | Customers frequently call to request updates, but no requirement gives them status information. | Customer-facing status tracking is a candidate for Phase 2. | Customer confirmation. | FR-006, FR-007 |
-| OQ-29 | Which authentication and account recovery mechanisms will be used? How is the first administrative account created? | Username, password and sessions stored in the database. The first administrator, the operators and the recovery of a password use local commands ([DEC-011](decisions.md#dec-011-authentication-and-sessions), [DEC-012](decisions.md#dec-012-role-based-authorization)). | Customer approval. Access and account recovery for technicians. | FR-016 |
+| OQ-27 | Which statuses, besides completed and canceled, count as active or inactive for duplicate detection? | Pending, Assigned, On the way and In progress are active (BR-007). | Customer approval, as part of OQ-02. | FR-003, FR-017 |
+| OQ-29 | Which authentication and account recovery mechanisms will be used? How is the first administrative account created? | Username, password and sessions stored in the database. The first administrator, the operators and the recovery of a password use local commands ([DEC-011](decisions.md#dec-011-authentication-and-sessions), [DEC-012](decisions.md#dec-012-role-based-authorization)). | Customer approval. Access and account recovery for technicians. Replacement of the local commands, which are temporary (DEC-013). | FR-016 |
+| OQ-30 | Which information can be modified, and in which statuses? What restricts cancellation? Which changes trigger a new duplicate or scheduling check, and what can the operator do after a warning? | A preliminary modification and cancellation policy exists (BR-034 to BR-038). | Customer approval. Fields that each role can change (BQ-06), changes that trigger a check (BQ-07), options after a warning caused by an edit, and whether technicians can reschedule. | FR-017 |
+| OQ-31 | The effect of deactivating a technician's account on their assigned orders is undefined. What happens to those orders? | Orders and their status do not change, administrative users are notified, and new assignments are prevented (BR-031 to BR-033). The notifications are not part of account management ([DEC-013](decisions.md#dec-013-user-account-management)). | Customer approval. Services already underway (BQ-04) and notification details (BQ-11). | FR-005, FR-016 |
+| OQ-32 | "Rescheduled" is a service status, but FR-017 also defines rescheduling as an operation. An order has a single status, so "Rescheduled" would replace its previous one, such as "Assigned". Does a rescheduled order keep this status, or does it return to another one? | Rescheduling is an event in the history, not a status. An order that is still validly assigned stays Assigned (BR-015, BR-016). | Customer approval to remove a status that they described (BQ-12). Services already underway (BQ-04). | FR-006, FR-017 |
 
 ### Resolved questions
 

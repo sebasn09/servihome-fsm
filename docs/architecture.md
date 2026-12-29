@@ -11,7 +11,7 @@ This document describes the approved design. The reasoning behind it is kept in
 [decisions.md](decisions.md).
 
 This document does not mean that every documented [business rule](business-rules.md) will be part of
-the initial MVP. The final MVP scope is TBD.
+the MVP. Its preliminary scope is in [mvp-scope.md](mvp-scope.md), pending customer approval.
 
 ## System context
 
@@ -521,6 +521,11 @@ Audit entries for service orders. The history is append-only through the applica
 | `reason` | Text | Optional | Needed when a rule requires a justification, such as BR-014 and BR-035 |
 | `created_at` | Date and time | Required | Date and time of the action |
 
+#### account_events
+
+Approved in [DEC-013](decisions.md#dec-013-user-account-management), which has its columns and rules, but **not
+implemented yet**. It records the changes of accounts, separately from `order_history`.
+
 ### Physical implementation
 
 The models are in `app/models/`, and the first migration (`36ea922a0e71`) creates the four tables of DEC-003.
@@ -689,7 +694,8 @@ and `X-Frame-Options: DENY`. All these except the page and its files also have `
 - **Same access for both administrative roles:** an operator can do the same as an administrator in the
   application. The other roles cannot sign in.
 - **Account management:** accounts cannot be listed, edited or deactivated from the application, and users
-  cannot change their own password. There is no second authentication factor.
+  cannot change their own password. There is no second authentication factor. Creating accounts and resetting
+  passwords with local commands is temporary ([DEC-013](decisions.md#dec-013-user-account-management)).
 - **Password reset:** it ends the open sessions, but the account stays active. It is not a way to deactivate it.
 - **Changes made directly in the database:** a new role or state applies to the next request, but the sessions
   are not deleted. If the account is reactivated, or gets its previous role again, a session that has not

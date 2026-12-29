@@ -15,13 +15,14 @@ portfolio purposes.
 
 | Document | Contents |
 |---|---|
+| [Project status](PROJECT_STATUS.md) | Current stage, sprints, progress, pending decisions and next task |
 | [Project overview](docs/project-overview.md) | Context, goals, scope and stakeholders |
 | [Requirements](docs/requirements.md) | Functional and non-functional requirements |
 | [Business rules](docs/business-rules.md) | Rules the system must enforce |
 | [Architecture](docs/architecture.md) | System design and technology stack |
 | [Decisions](docs/decisions.md) | Log of approved decisions |
 | [Test strategy](docs/test-strategy.md) | Testing approach |
-| [MVP scope](docs/mvp-scope.md) | MVP functionality, Sprint 1 and pending decisions |
+| [MVP scope](docs/mvp-scope.md) | MVP functionality, Sprint 1, implementation sequence and pending decisions |
 | [CLAUDE.md](CLAUDE.md) | Project context and guidelines for AI-assisted development |
 
 Sections marked **TBD** are not defined yet.
@@ -186,6 +187,9 @@ without changing anything.
 
 `create-operator` does not need a new migration if the database already has the one of authentication. Both
 roles can register and consult customers and service orders. Field technicians cannot sign in yet.
+
+These commands are a temporary solution for the prototype, because they need access to the computer
+([DEC-013](docs/decisions.md#dec-013-user-account-management)).
 
 The commands ask for the information. The password is never shown, and has to be entered twice:
 

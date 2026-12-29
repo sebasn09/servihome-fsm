@@ -11,10 +11,10 @@ Project context and development guidelines for Claude.
   functional, for learning and portfolio purposes.
 - **Current phase:** Sprint 2. In Sprint 1, the development environment (Issue #22), the FastAPI application
   with a health check (Issue #24), the database foundation (Issue #28), customer registration and lookup
-  (Issue #30), basic service order creation and lookup (Issue #32), the initial administrative web interface
-  (Issue #34), its end-to-end tests (Issue #36), and running them in GitHub Actions (Issue #38) were
-  authorized. In Sprint 2, authentication for administrators (Issue #41), and role-based authorization with
-  access for administrative operators (Issue #43), are authorized. See [Implementation
+  (Issue #30), basic service order creation and lookup (Issue #32), and the initial administrative web interface
+  (Issue #34) were authorized. In Sprint 2, the end-to-end tests (Issue #36), running them in GitHub Actions
+  (Issue #38), authentication for administrators (Issue #41), and role-based authorization with access for
+  administrative operators (Issue #43) are authorized. See [Implementation
   authorization](#implementation-authorization).
 
 ## Team
@@ -23,17 +23,29 @@ Project context and development guidelines for Claude.
 - **ChatGPT, Solutions Architect:** architecture, research, technical guidance.
 - **Claude, Software Developer (you):** implementation, refactoring, documentation.
 
+## Project status
+
+- Read `PROJECT_STATUS.md` at the beginning of every development session, and compare it with `git status`, the
+  latest commit and the open issues. If something differs, report it.
+- Update it in the same change when any of its content changes, such as a feature, a decision, a blocker, the
+  verified test results or the next task. Also update its date.
+- Keep it short, and link to the documents instead of repeating them. Never record a result that was not
+  verified, or an internal decision as a customer approval.
+- It records the continuity of the project and the closure of each sprint. GitHub Projects is for the daily
+  tracking of tasks. Only the Lead Engineer closes a sprint.
+
 ## Sources of truth
 
 Read the relevant document before working on a task:
 
+- `PROJECT_STATUS.md`: current stage, sprints, pending decisions and next task
 - `docs/project-overview.md`: context, goals, scope
 - `docs/requirements.md`: what the system must do
 - `docs/business-rules.md`: rules the system must enforce
 - `docs/architecture.md`: approved design and stack
 - `docs/decisions.md`: approved decisions and their rationale
 - `docs/test-strategy.md`: testing approach
-- `docs/mvp-scope.md`: MVP functionality, Sprint 1 and pending decisions
+- `docs/mvp-scope.md`: MVP functionality, Sprint 1, implementation sequence and pending decisions
 
 ## Guidelines
 
@@ -126,7 +138,8 @@ Follow the structure of the customer functionality:
 
 ### Authentication
 
-The approved rules are in `docs/decisions.md` (DEC-011 and DEC-012).
+The approved rules are in `docs/decisions.md` (DEC-011 and DEC-012). DEC-013 has the rules of account
+management, which is not authorized for implementation yet.
 
 - Every new endpoint with data needs a permission (DEC-012): use `dependencies=[Depends(authorize)]` in its
   router, and add its method and path to `OPERATION_PERMISSIONS` in `app/api/authorization.py`. Never use only
@@ -134,7 +147,8 @@ The approved rules are in `docs/decisions.md` (DEC-011 and DEC-012).
   and a change in `SESSION_ONLY` in `tests/test_authorization.py` or `PUBLIC` in `tests/test_auth.py`.
 - Do not change the permissions, or the roles that can sign in, without approval. Never enable technicians in
   the application to test them: use the synthetic user in `tests/test_authorization.py`.
-- A future role change or deactivation must delete the sessions of the account in the same transaction.
+- A future role change, deactivation or reactivation must delete the sessions of the account and add its audit
+  record in the same transaction. Never put passwords, hashes, session IDs or tokens in an audit record.
 - Never write passwords, tokens or their hashes in responses, logs, errors or the browser storage.
 - Never create default accounts. Create accounts and reset passwords only through `app/services/auth.py`.
 - Do not change the scrypt parameters, times or limits without approval. Keep the previous parameters in

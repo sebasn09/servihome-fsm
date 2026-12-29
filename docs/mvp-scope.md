@@ -63,7 +63,7 @@ does not require photographs to complete an order in the MVP (MQ-08).
 | 4 | Implement customer registration and lookup | FR-018, [data model](architecture.md#customers) | 3 |
 | 5 | Implement basic service order creation and listing | FR-001, FR-002, FR-004, FR-007, BR-001, BR-002, BR-004, BR-005, [DEC-008](decisions.md#dec-008-service-order-creation) | 4 |
 | 6 | Provide a minimal web interface | FR-007, NFR-003, [architecture](architecture.md#web-interface) | 4, 5 |
-| 7 | Implement automated tests for the delivered functionality | NFR-005, [test strategy](test-strategy.md) | Written alongside 3 to 6 |
+| 7 | Implement automated Python tests for the delivered functionality | NFR-005, [test strategy](test-strategy.md) | Written alongside 3 to 6 |
 
 ### Boundaries
 
@@ -86,29 +86,60 @@ Sprint 1 only covers part of some requirements, so they cannot be reported as co
 
 ### Progress after Sprint 1
 
-Sprint 2 is in progress. Its Issue #41 adds the first part of increment 2: authentication for administrators,
-with sessions, a sign-in form and local commands to create an administrator and reset a password
+Sprint 2 is in progress. Issues #36 and #38 add the end-to-end tests of the web interface, and run them in
+GitHub Actions ([DEC-009](decisions.md#dec-009-end-to-end-testing-approach),
+[DEC-010](decisions.md#dec-010-end-to-end-tests-in-github-actions)).
+
+Issue #41 adds the first part of increment 2: authentication for administrators, with sessions, a sign-in form
+and local commands to create an administrator and reset a password
 ([DEC-011](decisions.md#dec-011-authentication-and-sessions)). Issue #43 adds the permissions of the current
 operations and the access of administrative operators
 ([DEC-012](decisions.md#dec-012-role-based-authorization)). They do not include the access of technicians,
-account management or order history.
+account management or order history. Order history is now part of increment 4.
 
-## Proposed implementation sequence
+The rules of account management are approved internally in
+[DEC-013](decisions.md#dec-013-user-account-management). It is not implemented.
 
-This sequence is a proposal, pending Lead Engineer approval. Only the content of Sprint 1 is approved.
+## Implementation sequence
+
+The Lead Engineer approved this sequence internally on 2026-12-29
+([DEC-014](decisions.md#dec-014-internal-development-roadmap)). It is not approved by the customer, and each
+part still needs an authorized issue. The state of each sprint is in
+[PROJECT_STATUS.md](../PROJECT_STATUS.md#sprints).
+
 Each increment includes its automated tests and the interface that it needs.
 
-| Increment | Content | Reason for the order | Needs a decision on |
-|---|---|---|---|
-| **1. MVP foundation** | Sprint 1 | Base for everything else | None |
-| **2. Access and history** | Authentication, roles, accounts and order history | Later operations need an identified user, permissions and a history entry | OQ-06, OQ-15, BQ-07, BQ-09, MQ-09. OQ-06 and OQ-29 are partially resolved, for the administrative roles |
-| **3. Duplicate detection** | Address matching, warnings and operator decisions | High customer priority, and only depends on order creation | OQ-02, OQ-10, BQ-02, MQ-10 |
-| **4. Assignment and execution** | Technician assignment, scheduling conflicts, status tracking, technician interface and completion notes | Needs technician accounts and permissions | OQ-09, OQ-13, OQ-14, BQ-03, BQ-04, BQ-12, MQ-10, MQ-11 |
-| **5. Order management** | Modification, cancellation and rescheduling | Reuses the duplicate, scheduling, status and history rules | OQ-30, BQ-06, MQ-11 |
-| **6. Excel export** | Export of service order records | Exports the complete order information | OQ-16 |
+| Increment | Sprint | Content | Reason for the order | Needs a decision on |
+|---|---|---|---|---|
+| **1. MVP foundation** | 1 | First working part | Base for everything else | None |
+| **2. Access and accounts** | 2 | Authentication, roles and accounts | Later operations need an identified user and permissions | None. The rules are in [DEC-013](decisions.md#dec-013-user-account-management) |
+| **3. Duplicate detection** | 3 | Address matching, warnings and operator decisions | High customer priority, and only depends on order creation | OQ-02, OQ-10, BQ-02, BQ-07, MQ-10 |
+| **4. Assignment and execution** | 4 | Order history first. Then technician assignment, scheduling conflicts, status tracking, technician interface and completion notes | Needs technician accounts and permissions. These are the first changes that need a history entry | OQ-09, OQ-13, OQ-14, OQ-15, OQ-29, BQ-03, BQ-04, BQ-07, BQ-11, BQ-12, MQ-10, MQ-11 |
+| **5. Order management** | 5 | Modification, cancellation and rescheduling | Reuses the duplicate, scheduling, status and history rules | OQ-30, BQ-06, MQ-11 |
+| **6. Excel export** | 5 | Export of service order records | Exports the complete order information | OQ-16 |
 
 The customer can evaluate a prototype with Laura and two technicians. The earliest increment that
 covers both roles is increment 4.
+
+### Dependencies between increments
+
+Order history was in increment 2, and is now the first part of increment 4:
+
+| Functionality | Needs order history | Result |
+|---|---|---|
+| Account management (increment 2) | No. It has its own record, `account_events` | No effect |
+| Duplicate detection (increment 3) | No rule requires it. BR-008 does not ask to record the operator's decision | No effect, with the limitation below |
+| Assignment and statuses (increment 4) | Yes, for the relevant modifications (BR-045) and exceptional transitions (BR-014). Both must be saved together (NFR-004) | The history is implemented before them |
+| Order management (increment 5) | Yes (AC-017-4) | Already available |
+
+- **Limitation:** orders do not store who created them. Until the history exists, this is not known, and
+  neither is who continued after a duplicate warning. It cannot be recovered later. Whether these actions must
+  be recorded is open (BQ-07), and should be decided before increment 3.
+- **Database:** the `order_history` table already exists. Its valid actions and the content of its values are
+  TBD.
+- **Technicians in increment 4:** they have no credentials (DEC-013), and need an approved way to sign in
+  (OQ-29). Using phones needs HTTPS and hosting. Without them, the prototype can only be shown on the computer
+  that runs it.
 
 ## Blocking decisions
 
@@ -124,7 +155,6 @@ None. The decisions for Sprint 1 are [resolved internally](#resolved-internally)
 
 | ID | Decision needed | Related |
 |---|---|---|
-| MQ-09 | Decide whether the MVP includes account management (creating and deactivating accounts), and whether it includes the administrative notifications in BR-032. Neither is named in the approved scope | FR-016, BQ-11 |
 | MQ-10 | Define what happens when simultaneous operations conflict | [Architecture](architecture.md#data-consistency-and-error-handling) |
 | MQ-11 | Define what "basic" includes for scheduling conflicts, history and order modification | FR-010, FR-012, FR-017 |
 
@@ -140,6 +170,7 @@ None. The decisions for Sprint 1 are [resolved internally](#resolved-internally)
 | MQ-06 | Use Python 3.14.10 and the dependency versions pinned in `requirements.txt` | Resolved internally by the Lead Engineer | DEC-001, DEC-005 |
 | MQ-07 | Application development is authorized incrementally. Each part needs an assigned and approved issue | Resolved internally by the Lead Engineer | [CLAUDE.md](../CLAUDE.md#implementation-authorization) |
 | MQ-08 | BR-040 is not enforced in the MVP, so an order can be completed without a photograph | Resolved internally by the Lead Engineer, pending customer approval | BR-040, FR-014, AC-014-3 |
+| MQ-09 | The MVP includes account management, without the notifications in BR-032. Not implemented yet | Resolved internally by the Lead Engineer, pending customer approval | FR-016, BQ-11, DEC-013 |
 | MQ-12 | Keep the installed HTTPX version, and use its `AsyncClient` with `ASGITransport` for the API tests | Resolved internally by the Lead Engineer | DEC-005, DEC-007 |
 
 ### Needed from the customer
