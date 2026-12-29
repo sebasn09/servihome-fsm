@@ -76,9 +76,9 @@ Sprint 1 only covers part of some requirements, so they cannot be reported as co
 
 - **No access control:** Sprint 1 did not include authentication or authorization. Both were added
   [afterwards](#progress-after-sprint-1) for the administrative roles.
-- **Local prototype:** the web interface only covers customers and basic service orders, and is not ready
-  for production. Its
-  remaining limitations are in [architecture.md](architecture.md#web-interface).
+- **Local prototype:** the web interface of Sprint 1 only covered customers and basic service orders. It is
+  still not ready for production. Its remaining limitations are in
+  [architecture.md](architecture.md#web-interface).
 - **No duplicate warnings:** orders can be created without the checks in FR-003.
 - **No order history:** each history entry needs a responsible user (BR-045). Users can be identified now, but
   the history is not implemented.

@@ -69,9 +69,9 @@ Read the relevant document before working on a task:
   ([PROJECT_STATUS.md](PROJECT_STATUS.md)). The four models in DEC-003 and their first migration (Issue #28),
   and the credentials and sessions in DEC-011 with theirs (Issue #41), and `account_events` with its own
   (Issue #47), are authorized. The web interface at `/` and its files in `/static` are authorized for those
-  endpoints only (Issue #34). Other business logic and endpoints, including editing or deleting records,
-  duplicate detection, assignment and status changes, access for technicians, other permissions (DEC-012), and
-  any change to the models or migrations need an issue that authorizes each one.
+  endpoints only (Issues #34 and #47). Other business logic and endpoints, including editing or deleting
+  records, duplicate detection, assignment and status changes, access for technicians, other permissions
+  (DEC-012), and any change to the models or migrations need an issue that authorizes each one.
 - Do not implement functionality that depends on an open decision in `docs/mvp-scope.md`.
 - Do not add or update dependencies without justification and approval.
 - Docker is deferred to a later task. Continuous deployment is not authorized.
@@ -182,12 +182,14 @@ The structure and behavior are in `docs/architecture.md` (Web interface).
   external resources. Everything in that directory is public: never put other files there.
 - Create elements with `app/static/js/dom.js` and show data as text. Never use `innerHTML`, scripts or
   styles inside the HTML.
-- Send requests only from `js/api.js`. Never retry a registration automatically.
+- Send requests only from `js/api.js`. Never retry a registration or a change automatically.
 - A 403 never ends the session, and a 401 always does. Keep the values of a rejected form.
 - Show data only from the function that `startSession()` calls. Never restore a session after a failed
   sign-out.
 - Write visible text in Spanish, in `index.html` or the modules. Keep the code and comments in English, and
   the internal API values unchanged.
+- Show the account actions according to the account, never according to the role of the user, which the
+  interface does not receive. Confirm every change of state or role, with the user number and its effects.
 - Do not show controls for functionality that does not exist.
 - Do not replace the approved logo or mockup.
 - Check the changes in a browser with a temporary database, and list what was not checked.
@@ -204,8 +206,8 @@ The structure and behavior are in `docs/architecture.md` (Web interface).
 The approach is in `docs/decisions.md` (DEC-009), and the installation in `README.md`.
 
 - Keep them in `e2e/`, and run them separately from `tests/`. Use the `web`, `api`, `server` and
-  `add_customer` fixtures in `e2e/conftest.py`, or `guest` and `administrator` to start without a session.
-  Each test prepares its own data.
+  `add_customer` and `add_technician` fixtures in `e2e/conftest.py`, or `guest` and `administrator` to start
+  without a session. Each test prepares its own data.
 - Test what an operator can really do with a real sign-in. Keep it apart from the rejections that only exist
   in the tests, in `test_authorization.py`.
 - Do not weaken the protection of the development database, and do not use `ATTACH DATABASE`.

@@ -24,6 +24,7 @@ export class RecordList {
     view.querySelector('[data-action="retry"]').addEventListener("click", () => this.refresh());
   }
 
+  /** @returns {Promise<boolean>} Whether this request loaded the list. */
   async refresh() {
     const signal = this.#request.start();
     this.error.hidden = true;
@@ -33,14 +34,14 @@ export class RecordList {
     try {
       const records = await this.load(signal);
       if (signal.aborted) {
-        return;
+        return false;
       }
       this.table.tBodies[0].replaceChildren(...records.map(this.createRow));
       this.table.hidden = records.length === 0;
       this.message.textContent = records.length === 0 ? this.emptyMessage() : "";
     } catch (error) {
       if (signal.aborted) {
-        return;
+        return false;
       }
       this.table.hidden = true;
       this.message.textContent = "";
@@ -48,5 +49,6 @@ export class RecordList {
       this.error.hidden = false;
     }
     this.table.removeAttribute("aria-busy");
+    return this.error.hidden;
   }
 }

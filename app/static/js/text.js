@@ -19,6 +19,12 @@ export const STATUSES = {
   pending: "Pendiente",
 };
 
+export const ROLES = {
+  administrator: "Administrador",
+  administrative_operator: "Operador administrativo",
+  field_technician: "Técnico de campo",
+};
+
 /** Label of an internal value. A value without a translation is shown as it is. */
 export function label(labels, value) {
   return Object.hasOwn(labels, value) ? labels[value] : value;
@@ -63,10 +69,53 @@ export function saveErrorMessage(error, notFoundMessage) {
   if (error.status === 422) {
     return "Algunos datos no son válidos. Revise el formulario.";
   }
-  const reason = error.status
-    ? unexpectedErrorMessage(error)
-    : "No se recibió una respuesta válida del servidor.";
-  return `${reason} Revise la lista antes de intentarlo de nuevo, porque el registro pudo haberse guardado.`;
+  return `${unknownReason(error)} Revise la lista antes de intentarlo de nuevo, porque el registro pudo haberse guardado.`;
+}
+
+const BUSY = "El sistema está ocupado en este momento. No se guardó ningún cambio. Inténtelo de nuevo.";
+
+/** Explain why a technician could not be registered. */
+export function technicianErrorMessage(error) {
+  if (error.status === 503) {
+    return BUSY;
+  }
+  if (isUnknownResult(error)) {
+    return `${unknownReason(error)} El técnico pudo haberse registrado. Seleccione «Revisar lista» para comprobarlo antes de continuar.`;
+  }
+  return saveErrorMessage(error, "No se encontró el servicio de registro.");
+}
+
+/** The list could not be loaded, so it is still unknown whether the technician was registered. */
+export const REVIEW_FAILED =
+  "No se pudo actualizar la lista. Todavía no se sabe si el técnico se registró. " +
+  "Seleccione «Revisar lista» para intentarlo de nuevo.";
+
+/** Whether something could have been saved: an unexpected error, or no response. */
+export function isUnknownResult(error) {
+  return !error.status || (error.status >= 500 && error.status !== 503);
+}
+
+/** Explain why an account was not changed. Without a clear response, it could have changed. */
+export function accountChangeErrorMessage(error) {
+  switch (error.status) {
+    case 403:
+      return "No tiene permiso para realizar esta acción. No se guardó ningún cambio.";
+    case 404:
+      return "Esta cuenta ya no está disponible. No se guardó ningún cambio.";
+    case 409:
+      return "La situación actual de la cuenta no permite este cambio. No se guardó ningún cambio.";
+    case 422:
+      return "La solicitud no es válida. No se guardó ningún cambio.";
+    case 503:
+      return BUSY;
+  }
+  return `${unknownReason(error)} El cambio pudo haberse guardado. Seleccione «Verificar estado» para consultar la cuenta antes de continuar.`;
+}
+
+/** Explain why it is still unknown whether an account changed. */
+export function verificationErrorMessage(error) {
+  const reason = loadErrorMessage(error, "Esta cuenta ya no está disponible.");
+  return `No se pudo verificar la cuenta. ${reason} Todavía no se sabe si el cambio se guardó.`;
 }
 
 /** Explain why the user could not sign in, without revealing whether the username exists. */
@@ -87,6 +136,12 @@ export function sessionErrorMessage(error) {
   return error.status === 403
     ? unexpectedErrorMessage(error)
     : loadErrorMessage(error, "No se encontró el servicio de sesiones.");
+}
+
+function unknownReason(error) {
+  return error.status
+    ? unexpectedErrorMessage(error)
+    : "No se recibió una respuesta válida del servidor.";
 }
 
 function unexpectedErrorMessage(error) {

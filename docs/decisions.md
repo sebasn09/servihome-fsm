@@ -663,7 +663,11 @@ A new table, `account_events`. It is separate from `order_history`, and does not
 - Approving the design does not authorize the migration of the development database. It needs a separate
   approval, and a new verified backup just before.
 - A reactivated administrator or operator waits until someone with access to the computer resets the password.
-- The planned tests are in [test-strategy.md](test-strategy.md#planned-coverage-for-account-management).
+- The tests are in [test-strategy.md](test-strategy.md#coverage-of-account-management).
+
+**Web interface, approved internally on 2026-12-29:** the actions depend on the account that is shown, without
+sending the role to the interface. Every change of state or role is confirmed in the side panel. The own account
+is marked, and has no actions. A 409 has only one message.
 
 ### DEC-014: Internal development roadmap
 

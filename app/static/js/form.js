@@ -34,12 +34,19 @@ export class RequestForm {
     return this.#pending;
   }
 
-  reset() {
-    this.form.reset();
-    this.#clearErrors();
+  /** Change the texts of the button that sends the form. */
+  setSubmitLabel(label, pendingLabel) {
+    this.submitLabel = label;
+    this.submitButton.textContent = label;
+    this.submitButton.dataset.pendingLabel = pendingLabel;
   }
 
-  #clearErrors() {
+  reset() {
+    this.form.reset();
+    this.clearErrors();
+  }
+
+  clearErrors() {
     this.error.hidden = true;
     for (const control of this.controls) {
       control.removeAttribute("aria-invalid");
@@ -87,10 +94,11 @@ export class RequestForm {
   }
 
   async submit() {
-    if (this.#pending) {
+    // A form whose button is hidden cannot be sent.
+    if (this.#pending || this.submitButton.hidden) {
       return;
     }
-    this.#clearErrors();
+    this.clearErrors();
     const values = this.#read();
     if (!values) {
       this.#showErrors("Revise los campos marcados.");

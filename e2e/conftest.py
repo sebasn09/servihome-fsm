@@ -142,6 +142,18 @@ def customer(add_customer: Callable[..., str]) -> None:
 
 
 @pytest.fixture
+def add_technician(api: httpx.Client) -> Callable[[str], int]:
+    """Create a technician through the real API, and return the ID."""
+
+    def add(name: str) -> int:
+        response = api.post("/users", json={"name": name})
+        response.raise_for_status()
+        return response.json()["id"]
+
+    return add
+
+
+@pytest.fixture
 def administrator(server: LiveServer, monkeypatch: pytest.MonkeyPatch) -> Administrator:
     """Fictional administrator with a random password, hashed with little memory."""
     parameters = (2**4, 8, 1)
@@ -150,6 +162,17 @@ def administrator(server: LiveServer, monkeypatch: pytest.MonkeyPatch) -> Admini
     account = Administrator("Ana Ficticia", "ana.ficticia", secrets.token_urlsafe(20))
     with Session(server.engine) as session:
         auth.create_administrator(
+            session, name=account.name, username=account.username, password=account.password
+        )
+    return account
+
+
+@pytest.fixture
+def operator(server: LiveServer) -> Administrator:
+    """Account of a fictional operator, created like the local command does."""
+    account = Administrator("Olga Ficticia", "olga.ficticia", secrets.token_urlsafe(20))
+    with Session(server.engine) as session:
+        auth.create_operator(
             session, name=account.name, username=account.username, password=account.password
         )
     return account

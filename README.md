@@ -203,7 +203,7 @@ Do not write passwords in commands, files or issues.
 
 `reset-password` changes the password and ends all the open sessions of that user. **It does not deactivate
 the account**: whoever knows the new password can sign in. To deactivate an account or change its role, use
-the [account endpoints](docs/architecture.md#accounts), which do not have a screen yet. After a reactivation,
+**Usuarios** in the [web interface](#use-the-web-interface). After reactivating an administrator or operator,
 `reset-password` is needed. Do not change accounts directly in the database: the open sessions would not be
 deleted, and could work again later. See the [security
 limitations](docs/architecture.md#security-limitations).
@@ -215,12 +215,14 @@ limitations](docs/architecture.md#security-limitations).
 3. [Run the application](#run-the-application), open <http://127.0.0.1:8000/> and sign in.
 4. In **Clientes**, register a customer with **Nuevo cliente**. Use only fictional data.
 5. In **Órdenes de servicio**, create an order for that customer with **Nueva orden**.
-6. Use **Cerrar sesión** when you finish. The session also ends after 30 minutes without activity, or after 12
+6. In **Usuarios**, register technicians, and deactivate or reactivate accounts. An administrator can also
+   change roles. Each change asks for a confirmation.
+7. Use **Cerrar sesión** when you finish. The session also ends after 30 minutes without activity, or after 12
    hours. Values in a form that was not sent are lost.
 
-Select a customer name or an order number to see its details. There is nothing to build or install: the
-application serves the HTML, CSS and JavaScript files in `app/static/`. Reload the page after changing
-them. Records cannot be edited or deleted yet. The other limitations are in
+Select a customer name, an order number or a user name to see its details. There is nothing to build or
+install: the application serves the HTML, CSS and JavaScript files in `app/static/`. Reload the page after
+changing them. Customers and orders cannot be edited or deleted yet. The other limitations are in
 [docs/architecture.md](docs/architecture.md#web-interface).
 
 ### Use the customer API
@@ -297,6 +299,7 @@ Playwright version.
 |---|---|
 | Run them without a visible browser | `python -m pytest e2e` |
 | Run them with a visible browser | `python -m pytest e2e --headed` |
+| Watch only one, slowly | `python -m pytest e2e/test_users.py -k test_role_change --headed --slowmo 700` |
 | Run only the ones that use the real responses | `python -m pytest e2e -m "not simulated"` |
 | Run only the ones with simulated or delayed responses or events | `python -m pytest e2e -m simulated` |
 

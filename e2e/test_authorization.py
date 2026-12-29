@@ -7,7 +7,6 @@
   real response of that server, but the situation only exists in the tests.
 """
 
-import secrets
 from collections.abc import Callable
 
 import pytest
@@ -29,7 +28,7 @@ from support import (
 )
 
 from app.models import Customer, ServiceOrder, User
-from app.services import auth, permissions
+from app.services import permissions
 from app.services.permissions import Permission
 
 LOAD_DENIED = "No tiene permiso para consultar esta información."
@@ -37,17 +36,6 @@ SAVE_DENIED = "No tiene permiso para realizar esta acción. No se guardó ningú
 OPTION = f"{CUSTOMER} · {PHONE} · N.º 1"
 
 SetPermissions = Callable[..., None]
-
-
-@pytest.fixture
-def operator(server: LiveServer) -> Administrator:
-    """Account of a fictional operator, created like the local command does."""
-    account = Administrator("Olga Ficticia", "olga.ficticia", secrets.token_urlsafe(20))
-    with Session(server.engine) as session:
-        auth.create_operator(
-            session, name=account.name, username=account.username, password=account.password
-        )
-    return account
 
 
 @pytest.fixture

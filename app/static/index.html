@@ -30,6 +30,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5H6a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1.5 0 0 0 6 21.5h12a1.5 1.5 0 0 0 1.5-1.5V6A1.5 1.5 0 0 0 18 4.5h-2M8 2.5h8v4H8zM8 11h8M8 14h8M8 17h5"/></svg>
       Órdenes de servicio
     </a>
+    <a href="#usuarios" data-view="users">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 3.5h15A1.5 1.5 0 0 1 21 5v14a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19V5a1.5 1.5 0 0 1 1.5-1.5zM14.5 9h3.5M14.5 12.5h3.5M6 16.5a3 3 0 0 1 6 0"/><circle cx="9" cy="10" r="2.25"/></svg>
+      Usuarios
+    </a>
   </nav>
 
   <main class="workspace">
@@ -215,6 +219,82 @@
           <div class="panel-actions">
             <button type="button" class="button" data-action="cancel">Cancelar</button>
             <button type="submit" class="button button-primary" data-pending-label="Creando…">Crear orden</button>
+          </div>
+        </form>
+        <div class="panel-content" data-content="detail" hidden>
+          <div class="panel-body" data-detail></div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="view" id="users-view" aria-labelledby="users-title" hidden>
+      <div class="list-area">
+        <div class="list-header">
+          <h1 id="users-title" tabindex="-1">Usuarios</h1>
+          <button type="button" class="button button-primary" data-action="new">
+            <span aria-hidden="true">+</span> Nuevo técnico
+          </button>
+        </div>
+        <div class="notice notice-error" role="group" aria-labelledby="unconfirmed-title" tabindex="-1" data-unconfirmed hidden>
+          <p id="unconfirmed-title"><strong>Registro sin confirmar</strong></p>
+          <p data-unconfirmed-text></p>
+          <p>Un nombre igual no confirma el registro, porque puede ser otra persona. Compare también el número de usuario y la fecha de registro.</p>
+          <div class="notice-actions">
+            <button type="button" class="button" data-action="discard">No registrar de nuevo</button>
+            <button type="button" class="button" data-action="register-again">Registrar de nuevo</button>
+          </div>
+        </div>
+        <p class="list-message" role="status" data-list-message></p>
+        <div class="notice notice-error" role="alert" data-list-error hidden>
+          <p data-list-error-text></p>
+          <button type="button" class="button" data-action="retry">Reintentar</button>
+        </div>
+        <table role="table" aria-labelledby="users-title" hidden>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">N.º</th>
+              <th role="columnheader" scope="col">Nombre</th>
+              <th role="columnheader" scope="col">Usuario</th>
+              <th role="columnheader" scope="col">Rol</th>
+              <th role="columnheader" scope="col">Estado</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup"></tbody>
+        </table>
+      </div>
+
+      <aside class="panel" aria-labelledby="users-panel-title" hidden>
+        <div class="panel-header">
+          <h2 id="users-panel-title" tabindex="-1"></h2>
+          <button type="button" class="close" data-action="close" aria-label="Cerrar panel">×</button>
+        </div>
+        <form class="panel-content" data-content="form" autocomplete="off" novalidate hidden>
+          <div class="panel-body">
+            <div class="notice notice-error" role="alert" data-form-error hidden></div>
+            <fieldset>
+              <div class="field">
+                <label for="technician-name">Nombre</label>
+                <input type="text" id="technician-name" name="name" autocomplete="off" required aria-describedby="technician-name-error technician-name-message">
+                <p class="field-error" id="technician-name-error"></p>
+                <p class="field-message" id="technician-name-message">Los técnicos todavía no pueden iniciar sesión. Si ya existe uno con el mismo nombre, los distingue su número de usuario.</p>
+              </div>
+            </fieldset>
+          </div>
+          <div class="panel-actions">
+            <button type="button" class="button" data-action="cancel">Cancelar</button>
+            <button type="submit" class="button button-primary" data-pending-label="Registrando…">Registrar técnico</button>
+            <button type="button" class="button button-primary" data-action="review" hidden>Revisar lista</button>
+          </div>
+        </form>
+        <form class="panel-content" data-content="confirmation" novalidate hidden>
+          <div class="panel-body">
+            <div class="notice notice-error" role="alert" data-form-error hidden></div>
+            <fieldset data-confirmation></fieldset>
+          </div>
+          <div class="panel-actions">
+            <button type="button" class="button" data-action="cancel-change">Cancelar</button>
+            <button type="submit" class="button button-primary"></button>
+            <button type="button" class="button button-primary" data-action="verify" hidden>Verificar estado</button>
           </div>
         </form>
         <div class="panel-content" data-content="detail" hidden>

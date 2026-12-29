@@ -133,11 +133,11 @@ Passing these tests does not mean that the customer has approved the criteria. T
 | AC-007-1, AC-007-2 | Partial. The API and the web interface list every order, but there is no assignment or status change | TC-001-06 and [end-to-end tests](#web-interface-validation) |
 | AC-007-3 | Covered, because technicians cannot sign in. It must be checked again when technicians have access | TC-016-39, TC-E2E-46 |
 
-### Planned coverage for account management
+### Coverage of account management
 
 The API part of [DEC-013](decisions.md#dec-013-user-account-management) has its tests in the
 [implemented tests](#implemented-tests): transactions, credentials, sessions, audit, simultaneous changes and
-migration. The tests of the "Usuarios" section do not exist yet. They are part of the third stage of Issue #47.
+migration. The "Usuarios" section has its own in the [end-to-end tests](#web-interface-validation).
 
 ### Authentication coverage
 
@@ -155,7 +155,7 @@ mean that the customer has approved the criteria.
 | AC-016-2, AC-016-9 | Covered | TC-016-16, TC-E2E-25 |
 | AC-016-3 | Covered | TC-016-22, TC-E2E-28 |
 | AC-016-4 | Covered. The test includes every endpoint, also future ones | TC-N001-20 |
-| AC-016-5, AC-016-6 | Partial. Covered in the API for DEC-013. The final matrix is pending (OQ-06), and there is no screen yet | TC-016-49 to TC-016-56, TC-016-67 to TC-016-74, TC-011-05 |
+| AC-016-5, AC-016-6 | Partial. Covered in the API and the interface for DEC-013. The final matrix is pending (OQ-06), and new administrative accounts need the local commands | TC-E2E-54 to TC-E2E-62, TC-016-49 to TC-016-56, TC-016-67 to TC-016-74, TC-011-05 |
 | AC-016-8 | Partial. Only for the administrative roles | TC-011-05, TC-E2E-45 |
 | AC-016-7, BR-030 | Covered | TC-016-16, TC-016-25, TC-016-27, TC-016-67, TC-016-71 |
 | AC-N001-1 | Covered | TC-016-01, TC-N001-18 |
@@ -197,12 +197,12 @@ site in the same tab, sign out from another tab, and go back. The sign-in form m
 ### Web interface validation
 
 The [end-to-end tests](../README.md#run-the-end-to-end-tests) in `e2e/` use the interface in Chromium with
-Playwright ([DEC-009](decisions.md#dec-009-end-to-end-testing-approach)). They are 78 tests, separate from
-those in `tests/`: 59 use the browser, and 19 check the test environment. In 21 of the 59, a response or an
+Playwright ([DEC-009](decisions.md#dec-009-end-to-end-testing-approach)). They are 137 tests, separate from
+those in `tests/`: 118 use the browser, and 19 check the test environment. In 45 of the 118, a response or an
 event is simulated or delayed.
 
-**With the real server and database** (`test_customers.py`, `test_orders.py`, `test_authentication.py` and
-`test_authorization.py`):
+**With the real server and database** (`test_customers.py`, `test_orders.py`, `test_authentication.py`,
+`test_authorization.py` and `test_users.py`):
 
 | Test case | Scenario |
 |---|---|
@@ -231,6 +231,24 @@ event is simulated or delayed.
 | TC-E2E-47 | [Synthetic](#authentication-coverage) rejection of a list and a detail. The session continues |
 | TC-E2E-48, TC-E2E-49 | [Synthetic](#authentication-coverage) rejection of a customer and an order. Nothing is saved, the values are kept, and they can be sent again |
 | TC-E2E-50 | After a [synthetic](#authentication-coverage) 403, the other tabs continue. A later 401 or sign-out ends all of them |
+| TC-E2E-53 | Orders are still the initial view. An operator without technicians sees an empty list |
+| TC-E2E-54 | Registration of a technician, its audit record, and details after reloading |
+| TC-E2E-55 | A change that is canceled in three ways sends nothing |
+| TC-E2E-56 | A technician is deactivated and reactivated. The state persists after reloading, and is audited |
+| TC-E2E-57 | Technicians with the same name are distinguished by their number, also in the confirmation |
+| TC-E2E-58 | Long names, Unicode and HTML, at 320 and 1280 pixels wide |
+| TC-E2E-59 | The own account has no actions, and is the one that the API protects. It is recognized by the username, also with a repeated name |
+| TC-E2E-60 | An operator manages technicians, and never sees other accounts or role controls |
+| TC-E2E-61 | Deactivating an operator ends their open page. After reactivating, they need a new password |
+| TC-E2E-62 | Role changes in both directions, their explanation and their audit records |
+| TC-E2E-63 | The session ends with the detail or a confirmation open. Nothing is saved, and the data is removed |
+| TC-E2E-64 | Another person changed the account. Canceling shows its current state, and a repeated change is not audited again |
+| TC-E2E-65 | 503 with a real lock of the database. Nothing is saved, and the same change works later |
+| TC-E2E-66 | A complete change with the keyboard. The confirming button is never focused by itself |
+| TC-E2E-67 | Five screen sizes, from 320 to 1280 pixels wide. The account, the first consequence and the buttons are visible without scrolling |
+| TC-E2E-74 | Only the confirmation of a deactivation is red. Its text has enough contrast |
+| TC-E2E-75 | Ordinary usernames stay in one line with the panel open, and a long one is divided after a separator |
+| TC-E2E-76 | A complete change with the keyboard at the page sizes of a 200% zoom |
 
 **With simulated or delayed responses or events** (`test_simulated_responses.py`, marked as `simulated`). They
 check the reaction of the interface, not that the server or the browser behave in that way:
@@ -249,6 +267,16 @@ check the reaction of the interface, not that the server or the browser behave i
 | TC-E2E-44 | A sign-in that is accepted after signing out in another tab does not cancel it, or show the data | The delay of the sign-in, and the failed sign-out in one of its two cases |
 | TC-E2E-51 | A 403 when signing in or checking the session is not explained as a missing permission | The response |
 | TC-E2E-52 | A 403 that arrives after signing out does not change the locked page | The failed sign-out, and the delay. The 403 comes from the server, with a [synthetic](#authentication-coverage) situation |
+| TC-E2E-68 | Responses 403, 404, 409 and 422 to an account change: message, updated list and a single request | The response |
+| TC-E2E-69 | Unknown result of an account change, with a 500 or without a response. It cannot be sent again until the account is verified, also if the verification fails | The response. In half of its cases, the real server saves the change |
+| TC-E2E-70 | Responses 422 and 503 to the registration of a technician. The name is kept | The response |
+| TC-E2E-71 | A repeated submission creates one technician, and changes the account once | Only the delay |
+| TC-E2E-72 | A late detail does not replace another, and another change cannot start while one is pending | The late detail, and the delay of the change |
+| TC-E2E-73 | A change that finishes after signing out does not show data | The failed sign-out, and the response |
+| TC-E2E-77 | An unknown role change is verified once, and a late verification does not replace another account | The lost response, and the delay of the verification |
+| TC-E2E-78 | Unknown registration of a technician, with a 500 or without a response, at 320 and 1280 pixels wide. The form is locked until the list is loaded and the user decides | The response. In half of its cases, the real server saves the technician |
+| TC-E2E-79 | A technician with the same name is not taken as the registration | The lost response |
+| TC-E2E-80 | The list is reviewed once, and a late answer does not close another panel | The lost response, and the delay of the list |
 
 **Test environment** (`test_environment.py`, without a browser). A disposable file takes the place of the
 development database:
@@ -278,8 +306,12 @@ These scenarios still need manual verification:
 - A page kept in the back/forward cache of a real browser.
 - Sign-in with a real password manager.
 - HTTPS mode with a real certificate.
-- A screen reader, high contrast and 200% zoom.
-- Long lists and very long texts.
+- A screen reader and high contrast. The 200% zoom is only tested in "Usuarios", with the size that the page has
+  with that zoom, not with the zoom of the browser.
+- Long lists and very long texts. With the panel open, between about 1201 and 1240 pixels wide, a name can be
+  divided inside a word.
+- An unknown result when the server is still processing the request: it could be saved after "Verificar estado"
+  or "Revisar lista".
 
 ### API testing approach
 

@@ -18,7 +18,7 @@ from playwright.sync_api import Locator, Page, Request, Route, expect
 from sqlalchemy import Engine, select, update
 from sqlalchemy.orm import Session
 
-from app.models import UserSession
+from app.models import AccountEvent, User, UserCredential, UserSession
 from app.models.base import utc_now
 
 TIMEOUT = 10
@@ -146,13 +146,21 @@ class WebInterface:
         return self.page.get_by_role("heading", name=name, exact=True)
 
     def sign_in(self, username: str, password: str) -> None:
-        self.page.get_by_label("Usuario").fill(username)
+        self.page.get_by_label("Usuario", exact=True).fill(username)
         self.page.get_by_label("Contraseña").fill(password)
         self.button("Iniciar sesión").click()
 
     def registrations(self) -> int:
         """Number of POST requests sent by the page."""
         return sum(request.method == "POST" for request in self.requests)
+
+    def changes(self) -> list[str]:
+        """Path of each account change sent by the page."""
+        return [
+            request.url.removeprefix(self.url)
+            for request in self.requests
+            if request.method == "PUT"
+        ]
 
     def fill_customer(self, name: str, phone: str, email: str = "") -> None:
         self.field("Nombre").fill(name)
@@ -169,6 +177,26 @@ class WebInterface:
         self.field("Prioridad").select_option("Alta")
         self.field("Descripción").fill("Fuga ficticia")
         self.field("Notas adicionales (opcional)").fill("Nota ficticia")
+
+
+def find_account(server: LiveServer, name: str) -> User:
+    """The only account with that name, read directly from the database of the test."""
+    with Session(server.engine) as session:
+        return session.scalars(select(User).where(User.name == name)).one()
+
+
+def account_events(server: LiveServer, name: str) -> list[tuple[str | None, str]]:
+    """Username of the actor and action of each audit record of an account."""
+    with Session(server.engine) as session:
+        query = (
+            select(UserCredential.username, AccountEvent.action)
+            .select_from(AccountEvent)
+            .join(User, User.id == AccountEvent.account_id)
+            .outerjoin(UserCredential, UserCredential.user_id == AccountEvent.actor_id)
+            .where(User.name == name)
+            .order_by(AccountEvent.id)
+        )
+        return [(username, action) for username, action in session.execute(query)]
 
 
 def count_sessions(server: LiveServer) -> int:
