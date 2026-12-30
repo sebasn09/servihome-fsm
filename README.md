@@ -1,15 +1,108 @@
-# ServiHome Field Service Management System
+# ServiHome FSM
 
-| | |
+[![CI on main](https://github.com/sebasn09/servihome-fsm/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sebasn09/servihome-fsm/actions/workflows/ci.yml)
+[![Latest tag](https://img.shields.io/github/v/tag/sebasn09/servihome-fsm)](https://github.com/sebasn09/servihome-fsm/tags)
+![Python 3.14](https://img.shields.io/badge/Python-3.14-285B8A?logo=python&logoColor=white)
+![Tested with pytest and Playwright](https://img.shields.io/badge/tested_with-pytest_%2B_Playwright-226D41)
+
+ServiHome Field Service Management System is a portfolio project, based on a **simulated** home services
+company. Its office staff use a web portal, in Spanish, to register customers and service orders, and to manage
+accounts. The goal is to build a real, functional product.
+
+An independent software engineering project led by **Sebastián Patiño**
+([@sebasn09](https://github.com/sebasn09)), developed with AI-assisted engineering workflows. Project PRJ-001 ·
+[Team](#team)
+
+**[Run locally](#getting-started) · [Architecture](#architecture) · [Quality
+engineering](#quality-engineering) · [Project status](PROJECT_STATUS.md) · [All documents](#documentation)**
+
+![List of service orders in the portal, in a wide window and in a narrow one](docs/images/servihome.png)
+
+## The problem
+
+In this simulated engagement, customers ask for services by WhatsApp, telephone and email, and the operator
+registers each request by hand in Excel. Different members of a household sometimes report the same problem, and
+some requests are lost. ServiHome keeps customers and orders in one place, and gives each order a unique number.
+
+## Current state
+
+**Sprint 2, Security & Quality, was closed on 2026-12-30** ([results and
+retrospective](PROJECT_STATUS.md#sprint-2-closure)). It is a local prototype, not ready for production.
+
+| State | Functions |
 |---|---|
-| **Project ID** | PRJ-001 |
-| **Repository** | `servihome-fsm` |
-| **Developed by** | Peter Lab |
-| **Status** | Sprint 2 closed on 2026-12-30: customers and basic service orders can be registered and consulted, and user accounts can be managed, in a local web interface, after signing in as an administrator or administrative operator. It is a prototype, not ready for production |
+| **Available** | Register customers, and find them by name or phone. Unique order numbers. Sign-in, permissions and account changes with an audit record, for administrators and administrative operators |
+| **Partial** | Orders can be created and consulted, but not scheduled, edited or canceled. Administrators and operators are created with local commands. Technicians have accounts, but cannot sign in |
+| **Planned** | Warnings of possible duplicate orders, technician access and assignment, scheduling, status tracking, order history and Excel export |
 
-ServiHome FSM is a field service management system. It is based on a **simulated customer
-engagement**, with the goal of building a real, functional software product for learning and
-portfolio purposes.
+The customer has not approved the internal decisions yet. The complete state is in the [MVP
+progress](PROJECT_STATUS.md#mvp-progress), and what is missing for a network is in the [deployment
+prerequisites](docs/architecture.md#deployment-prerequisites).
+
+## Product tour
+
+**Customers.** Search by part of the name or phone.
+
+![List of customers with their phone and email, and a search field](docs/images/customers.png)
+
+**Accounts.** Each change explains its effects before it is confirmed. Administrators see every account.
+Operators only see technicians, because the API never sends them the others.
+
+![Confirmation to deactivate the account of a technician, next to the list of accounts](docs/images/users.png)
+
+The images are from the real application, with a temporary database and fictional data. The layout also adapts to
+[narrow windows](docs/images/mobile.png), but the application only accepts connections from the same computer.
+
+**Known limitation:** at some window widths, lists can split words or need horizontal scrolling while a record is
+open. The widths are in the [project status](PROJECT_STATUS.md#latest-verified-tests).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A["Web portal<br/>HTML, CSS, JavaScript"] -->|HTTP / JSON| B["FastAPI<br/>session and permission checks"]
+    B --> C["Services<br/>rules and transactions"]
+    G["Local account commands"] --> C
+    C --> D["Repositories<br/>SQLAlchemy"]
+    D --> E[("SQLite")]
+    F["Alembic migrations"] --> E
+```
+
+**Technologies:** Python 3.14, FastAPI, Pydantic, SQLAlchemy, Alembic and SQLite, with a portal in HTML, CSS and
+JavaScript without a framework. The tests use pytest, HTTPX and Playwright, and run in GitHub Actions.
+
+- **Access is denied by default:** each operation with data declares its permission, and the API checks it.
+- **Each account change and its audit record are saved together.** If one fails, neither is saved.
+- **The reasons are recorded** in the [decision log](docs/decisions.md), and the design in
+  [architecture.md](docs/architecture.md).
+
+## Quality engineering
+
+| Suite | Tests | What it checks |
+|---|---:|---|
+| [Python](#run-the-tests), with pytest and HTTPX | 715 | Rules, API, permissions, saved data, failed operations and simultaneous account changes |
+| [End-to-end](#run-the-end-to-end-tests), with Playwright | 137 | The portal in Chromium: sign-in, what each role sees, keyboard use and narrow windows |
+
+These are the results of GitHub Actions for commit `6028430`, on 2026-12-30 ([run
+52830123837](https://github.com/sebasn09/servihome-fsm/actions/runs/52830123837)). Each pull request to `main`
+runs both suites. The approach and what is not tested are in the [test strategy](docs/test-strategy.md).
+
+### Case study: updated before it was created
+
+1. **Observation:** in exploratory testing, the API returned a new technician with an `updated_at` 3 microseconds
+   *earlier* than its `created_at`. The portal shows minutes, so it was not visible there.
+2. **Cause:** each field read the clock separately, and `updated_at` was read first. Customers, users and
+   credentials were affected. In service orders, a later update in the same transaction hid it.
+3. **Why the tests missed it:** none compared both fields after an insertion, or controlled
+   the clock that sets them.
+4. **Correction:** each new row uses one instant for both fields. With a controlled clock, 34 of the 42 new tests
+   failed before the correction, and all of them passed after it.
+5. **Check:** a manual retest confirmed the same instant in the API and in SQLite. The historical records were not
+   changed.
+
+[Issue #49](https://github.com/sebasn09/servihome-fsm/issues/49) · [Pull request
+#50](https://github.com/sebasn09/servihome-fsm/pull/50) · [Regression tests](tests/test_timestamps.py) ·
+[Known limits](docs/architecture.md#physical-implementation)
 
 ## Documentation
 
@@ -147,9 +240,10 @@ the existing data, but if a migration fails, SQLite can keep part of its changes
 4. Continue only if the integrity is `ok` and both numbers of customers are the same. With any error, there is
    no valid backup:
 
-   | Error | Meaning | |---|---| | `unable to open database file` | There is no database in this folder. Check
-that you are in the repository folder | | `FileExistsError` | There is already a file with the name of the
-backup. It was not changed. Use another name |
+   | Error | Meaning |
+   |---|---|
+   | `unable to open database file` | There is no database in this folder. Check that you are in the repository folder |
+   | `FileExistsError` | There is already a file with the name of the backup. It was not changed. Use another name |
 
    If the error is a different one, delete the incomplete backup before trying again.
 
@@ -339,9 +433,11 @@ incomplete if the run is canceled or exceeds a time limit. To use it, sign in to
 
 ## Team
 
+Sebastián Patiño leads the project, and takes and approves its decisions. ChatGPT and Claude are AI collaborators.
+
 | Member | Role | Responsibilities |
 |---|---|---|
-| Sebastián | Lead Engineer | Requirements, technical decisions, implementation and validation |
+| Sebastián Patiño ([@sebasn09](https://github.com/sebasn09)) | Project Lead and Lead Engineer | Requirements, technical decisions, implementation and validation |
 | ChatGPT | Solutions Architect | Architecture, research and technical guidance |
 | Claude | Software Developer | Implementation, refactoring and documentation |
 
