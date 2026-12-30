@@ -58,6 +58,7 @@ the main paths of the critical workflows, because they are slower and need more 
 | **Order number** | TC-DB-004 | Integration and database | A repeated `order_number` is rejected |
 | **Persistence** | TC-DB-005 | Integration and database | Saved data is available from a new connection |
 | **Audit timestamps** | TC-DB-010, TC-DB-011 | Integration and database | Conversion to UTC, and rejection of values without a time zone |
+| **Order of the audit timestamps** | TC-DB-024 to TC-DB-032 | API, integration and database | Issue #49, with a controlled clock: one instant in each new row of the four models, also when several are inserted or a value is provided. Only a real change moves `updated_at`. The stored values and the API responses agree |
 | **Estimated duration** | TC-DB-012 to TC-DB-015 | Integration and database | Empty and positive values are accepted. Zero and negative values are rejected |
 | **Customers** | TC-018-01 to TC-018-12, TC-018-14 | API | FR-018: registration, optional and trimmed email, mandatory fields, persistence, listing, search, retrieval by ID and repeated information. The ID tests include the limits of the 64-bit range that SQLite supports: 404 inside it, and 422 outside it |
 | **Order creation and lookup** | TC-001-01 to TC-001-09, TC-001-11 | API | Creation, saved data, initial state, copy of the customer's information, rejection of unknown fields and of those controlled by the backend, listing and retrieval by ID, including the limits of the 64-bit range |
@@ -103,6 +104,8 @@ Execution status ([local and GitHub-hosted results](#continuous-integration) are
 | Issue #38: end-to-end tests in GitHub Actions | Passed, with 212 and 36 tests | Passed for the pull request (run 51243191737) and for `main` (run 51246051554), with 212 and 36 tests. The [failure reporting](#failure-reporting-check) was also checked |
 | Issue #41: authentication and sessions | Passed, with 398 and 68 tests | Passed for the pull request (run 51268314530) and for `main` (run 51268948520), with 398 and 68 tests |
 | Issue #43: role-based authorization | Passed, with 474 and 78 tests | Passed for the pull request (run 51287953702) and for `main` (run 51289184307), with 474 and 78 tests |
+| Issue #47: user account management | Passed, with 673 and 137 tests | Passed for the pull request (run 52635292942) and for `main` (run 52637569739), with 673 and 137 tests |
+| Issue #49: order of the audit timestamps | Passed, with 715 and 137 tests | Not run yet |
 
 The Lead Engineer also confirmed these manual checks of Issue #41, with the development database:
 

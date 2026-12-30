@@ -637,7 +637,17 @@ The second one (`6e27a0789fee`) adds `user_credentials` and `user_sessions`, and
   `account_events`. Constraints
   have explicit names, so later migrations can change them.
 - **Timestamps:** the application sets `created_at`, and changes `updated_at` when a record is modified
-  through SQLAlchemy.
+  through SQLAlchemy. In a new row, both have the same instant (`insert_time()` in `app/models/base.py`), so
+  `updated_at` is never earlier. A provided value is copied to the other field. In a new order, `updated_at` is
+  slightly later, because the order number is assigned after the insertion.
+  - **Several rows:** use `session.add_all()` or `session.execute(insert(Model), rows)`, where each row has its
+    own instant. **`insert(Model).values([...])` with several rows is not supported:** its rows share the first
+    generated time, and explicit values are not copied. SQLAlchemy documents this limit of
+    `current_parameters`, and the application does not use that form.
+  - **Not covered:** statements in plain SQL, which do not use these defaults, and a change made after the
+    clock of the computer is set back, which can save an earlier `updated_at`.
+  - **Records from before Issue #49:** some have an `updated_at` a few microseconds earlier than `created_at`.
+    They are kept without changes. The next change of a record corrects it.
 - **Deletions:** the database rejects deleting a record that another one refers to. Nothing is deleted
   in cascade.
 
