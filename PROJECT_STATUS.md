@@ -11,9 +11,8 @@ Sprint 2 is closed since 2026-12-30 ([closure](#sprint-2-closure)). It delivered
 [implementation sequence](docs/mvp-scope.md#implementation-sequence), access and accounts, for the
 administrative roles. Sprint 3 has not started: it has no issues, and its implementation is not authorized.
 
-**In progress, Issue #53, outside the sprints:** a new presentation of the project in the README, with images of
-the real application and the attribution to Sebastián Patiño (@sebasn09). It only changes documentation and
-images, and waits for review in the branch `docs/53-readme-showcase`.
+Issue #53, outside the sprints, was closed on 2026-12-30 with the pull request #54: a new presentation of the
+project in the README, with images of the real application and the attribution to Sebastián Patiño (@sebasn09).
 
 ## Sprints
 
@@ -192,6 +191,7 @@ Of the 13 functions in the [MVP scope](docs/mvp-scope.md#included-in-the-mvp), 2
 
 | Where | Date | Commit | Result |
 |---|---|---|---|
+| GitHub Actions, `main`, run 52845482189 | 2026-12-30 | `05bd9cb` | 715 Python tests and 137 end-to-end tests passed |
 | GitHub Actions, `main`, run 52830123837 | 2026-12-30 | `6028430` | 715 Python tests and 137 end-to-end tests passed |
 | GitHub Actions, pull request #50, run 52828551244 | 2026-12-30 | `2b65de0` | 715 Python tests and 137 end-to-end tests passed |
 | Local, with warnings as errors | 2026-12-30 | Issue #49 | 715 Python tests and 137 end-to-end tests passed |
@@ -263,7 +263,7 @@ The functionality deferred from the MVP is in [mvp-scope.md](docs/mvp-scope.md#d
 
 ## Next task
 
-1. Finish Issue #53, with the review of the new README.
+1. Create the bug issue of the [known layout defect](#latest-verified-tests).
 2. Resolve the decisions that block Sprint 3: OQ-10, BQ-02, BQ-07 and MQ-10. OQ-02 needs the customer.
 3. Prepare the plan and the issue of Sprint 3, duplicate warnings (FR-003), the first high priority of the
    customer. Its implementation needs a separate authorization.
