@@ -105,7 +105,7 @@ Execution status ([local and GitHub-hosted results](#continuous-integration) are
 | Issue #41: authentication and sessions | Passed, with 398 and 68 tests | Passed for the pull request (run 51268314530) and for `main` (run 51268948520), with 398 and 68 tests |
 | Issue #43: role-based authorization | Passed, with 474 and 78 tests | Passed for the pull request (run 51287953702) and for `main` (run 51289184307), with 474 and 78 tests |
 | Issue #47: user account management | Passed, with 673 and 137 tests | Passed for the pull request (run 52635292942) and for `main` (run 52637569739), with 673 and 137 tests |
-| Issue #49: order of the audit timestamps | Passed, with 715 and 137 tests | Not run yet |
+| Issue #49: order of the audit timestamps | Passed, with 715 and 137 tests | Passed for the pull request (run 52828551244) and for `main` (run 52830123837), with 715 and 137 tests |
 
 The Lead Engineer also confirmed these manual checks of Issue #41, with the development database:
 
@@ -117,6 +117,9 @@ The Lead Engineer also confirmed these manual checks of Issue #41, with the deve
 **Reported by the Lead Engineer on 2026-12-29, not verified by the team in another way:** the accounts of Carlos
 and Laura were created manually in that database, with the local commands in PowerShell, and signing in through
 the web portal worked. No credentials are recorded here.
+
+The manual checks of the migration `f03e45b68996`, of account management and of Issue #49 are in the [closure of
+Sprint 2](../PROJECT_STATUS.md#sprint-2-closure).
 
 ### Service order coverage
 

@@ -9,14 +9,14 @@ Project context and development guidelines for Claude.
 - **Repository:** `servihome-fsm`
 - **Nature:** simulated customer engagement; the product itself is meant to be real and
   functional, for learning and portfolio purposes.
-- **Current phase:** Sprint 2. In Sprint 1, the development environment (Issue #22), the FastAPI application
-  with a health check (Issue #24), the database foundation (Issue #28), customer registration and lookup
-  (Issue #30), basic service order creation and lookup (Issue #32), and the initial administrative web
-  interface (Issue #34) were authorized. In Sprint 2, the end-to-end tests (Issue #36), running them in GitHub
-  Actions (Issue #38), authentication for administrators (Issue #41), and role-based authorization with access
-  for administrative operators (Issue #43), account management (Issue #47), in stages, and the order of the
-  audit timestamps (Issue #49) are authorized. See [Implementation
-  authorization](#implementation-authorization).
+- **Current phase:** Sprint 2 is closed since 2026-12-30, and Sprint 3 is not authorized yet. In Sprint 1, the
+  development environment (Issue #22), the FastAPI application with a health check (Issue #24), the database
+  foundation (Issue #28), customer registration and lookup (Issue #30), basic service order creation and
+  lookup (Issue #32), and the initial administrative web interface (Issue #34) were authorized. In Sprint 2,
+  the end-to-end tests (Issue #36), running them in GitHub Actions (Issue #38), authentication for
+  administrators (Issue #41), role-based authorization with access for administrative operators (Issue #43),
+  account management (Issue #47), and the order of the audit timestamps (Issue #49) were authorized. See
+  [Implementation authorization](#implementation-authorization).
 
 ## Team
 
@@ -65,14 +65,14 @@ Read the relevant document before working on a task:
 - Application development is authorized incrementally, through issues assigned and approved by the Lead
   Engineer. Implement only what the assigned issue covers.
 - The authorized endpoints are the health check (Issue #24), customer registration, listing, search and
-  retrieval (Issue #30), service order creation, listing and retrieval (Issue #32), and sign-in, session and
-  sign-out (Issue #41), and the ones of Issue #47, only in the stage that is authorized
-  ([PROJECT_STATUS.md](PROJECT_STATUS.md)). The four models in DEC-003 and their first migration (Issue #28),
-  and the credentials and sessions in DEC-011 with theirs (Issue #41), and `account_events` with its own
-  (Issue #47), are authorized. The web interface at `/` and its files in `/static` are authorized for those
-  endpoints only (Issues #34 and #47). Other business logic and endpoints, including editing or deleting
-  records, duplicate detection, assignment and status changes, access for technicians, other permissions
-  (DEC-012), and any change to the models or migrations need an issue that authorizes each one.
+  retrieval (Issue #30), service order creation, listing and retrieval (Issue #32), sign-in, session and
+  sign-out (Issue #41), and account management (Issue #47). The four models in DEC-003 and their first
+  migration (Issue #28), and the credentials and sessions in DEC-011 with theirs (Issue #41), and
+  `account_events` with its own (Issue #47), are authorized. The web interface at `/` and its files in
+  `/static` are authorized for those endpoints only (Issues #34 and #47). Other business logic and endpoints,
+  including editing or deleting records, duplicate detection, assignment and status changes, access for
+  technicians, other permissions (DEC-012), and any change to the models or migrations need an issue that
+  authorizes each one.
 - Do not implement functionality that depends on an open decision in `docs/mvp-scope.md`.
 - Do not add or update dependencies without justification and approval.
 - Docker is deferred to a later task. Continuous deployment is not authorized.
