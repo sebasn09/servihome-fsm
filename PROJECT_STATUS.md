@@ -11,6 +11,10 @@ Sprint 2 is closed since 2026-12-30 ([closure](#sprint-2-closure)). It delivered
 [implementation sequence](docs/mvp-scope.md#implementation-sequence), access and accounts, for the
 administrative roles. Sprint 3 has not started: it has no issues, and its implementation is not authorized.
 
+**In progress, Issue #53, outside the sprints:** a new presentation of the project in the README, with images of
+the real application and the attribution to Sebastián Patiño (@sebasn09). It only changes documentation and
+images, and waits for review in the branch `docs/53-readme-showcase`.
+
 ## Sprints
 
 Sprints 2 to 5 are an internal roadmap, approved by the Lead Engineer on 2026-12-29
@@ -122,8 +126,8 @@ It includes the feedback of the Lead Engineer, and was approved on 2026-12-30.
 
 **Lessons learned:**
 
-- Manual testing found a defect that the automated tests did not (#49), because no test controlled the clock or
-  compared both timestamps.
+- Manual testing found a defect that the automated tests did not (#49), because no test controlled the clock of
+  these fields or compared both timestamps.
 - An independent review found a wrong conclusion about inserting several rows.
 - Some new tests did not detect the error that they were written for, until it was introduced on purpose.
 
@@ -163,7 +167,8 @@ See [architecture.md](docs/architecture.md).
 | Account management | #47 | #48 |
 | Correction of the order of the audit timestamps | #49 | #50 |
 
-Issue #45 only changed documentation. There are no releases.
+Issue #45 only changed documentation. There are no releases. The tag `sprint-2` marks the closure of Sprint 2,
+in the commit `b5c9fbe`, where the pull request #52 was merged.
 
 **Account management:** in the API, audit table `account_events` with
 its migration, list and detail of accounts, creation of technicians without credentials, deactivation,
@@ -191,7 +196,20 @@ Of the 13 functions in the [MVP scope](docs/mvp-scope.md#included-in-the-mvp), 2
 | GitHub Actions, pull request #50, run 52828551244 | 2026-12-30 | `2b65de0` | 715 Python tests and 137 end-to-end tests passed |
 | Local, with warnings as errors | 2026-12-30 | Issue #49 | 715 Python tests and 137 end-to-end tests passed |
 
-There are no known open defects. The manual checks are in the [closure of Sprint 2](#sprint-2-closure). What was
+**Known open defect, pending its own bug issue:** in "Órdenes de servicio", the list does not fit well next to
+the panel of an open order. It was found on 2026-12-30, while preparing the images of Issue #53, which does not
+correct it. It was measured in Chromium with fictional data, so the limits can change with other texts or fonts:
+
+| Width of the window | Behavior with the panel open |
+|---|---|
+| 1201 to 1341 pixels | The list needs horizontal scrolling to show the "Estado" column completely, and words are divided, such as "Electricida-d" |
+| 1342 to 1411 pixels | The list fits, but some long words are still divided |
+| 1200 pixels or less, and 1412 or more | Neither problem was found in the measured widths |
+
+With the panel closed, the list is correct at 1280 pixels. No data is lost. In "Clientes", with the panel open,
+some words are also divided between 1201 and 1223 pixels.
+
+The manual checks are in the [closure of Sprint 2](#sprint-2-closure). What was
 not tested is in [test-strategy.md](docs/test-strategy.md#web-interface-validation).
 
 ## Pending decisions and blockers
@@ -245,8 +263,9 @@ The functionality deferred from the MVP is in [mvp-scope.md](docs/mvp-scope.md#d
 
 ## Next task
 
-1. Resolve the decisions that block Sprint 3: OQ-10, BQ-02, BQ-07 and MQ-10. OQ-02 needs the customer.
-2. Prepare the plan and the issue of Sprint 3, duplicate warnings (FR-003), the first high priority of the
+1. Finish Issue #53, with the review of the new README.
+2. Resolve the decisions that block Sprint 3: OQ-10, BQ-02, BQ-07 and MQ-10. OQ-02 needs the customer.
+3. Prepare the plan and the issue of Sprint 3, duplicate warnings (FR-003), the first high priority of the
    customer. Its implementation needs a separate authorization.
 
 Before changing the schema of the development database, make a new

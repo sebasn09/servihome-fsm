@@ -7,7 +7,7 @@
 | **Name** | ServiHome Field Service Management System |
 | **Project ID** | PRJ-001 |
 | **Repository** | `servihome-fsm` |
-| **Developed by** | Peter Lab |
+| **Led by** | Sebastián Patiño ([@sebasn09](https://github.com/sebasn09)), Project Lead and Lead Engineer |
 
 ## Background
 
