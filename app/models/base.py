@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import DateTime, Dialect, MetaData
+from sqlalchemy.engine.default import DefaultExecutionContext
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
@@ -45,9 +46,19 @@ def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+def insert_time(context: DefaultExecutionContext) -> datetime:
+    """Use one instant for both timestamps of a new row, whichever is filled first.
+
+    Not for insert().values([...]) with several rows, which share their parameters.
+    Use session.add_all() or execute(insert(Model), rows) instead.
+    """
+    values = context.current_parameters
+    return values.get("created_at") or values.get("updated_at") or utc_now()
+
+
 class CreatedAtMixin:
-    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=insert_time)
 
 
 class TimestampMixin(CreatedAtMixin):
-    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now, onupdate=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=insert_time, onupdate=utc_now)

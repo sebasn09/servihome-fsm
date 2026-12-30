@@ -14,8 +14,9 @@ Project context and development guidelines for Claude.
   (Issue #30), basic service order creation and lookup (Issue #32), and the initial administrative web
   interface (Issue #34) were authorized. In Sprint 2, the end-to-end tests (Issue #36), running them in GitHub
   Actions (Issue #38), authentication for administrators (Issue #41), and role-based authorization with access
-  for administrative operators (Issue #43), and account management (Issue #47), in stages, are authorized. See
-  [Implementation authorization](#implementation-authorization).
+  for administrative operators (Issue #43), account management (Issue #47), in stages, and the order of the
+  audit timestamps (Issue #49) are authorized. See [Implementation
+  authorization](#implementation-authorization).
 
 ## Team
 
@@ -229,6 +230,9 @@ The approved conventions are in `docs/decisions.md` (DEC-006).
 - **Connections:** create engines only with `create_database_engine()` in `app/core/database.py`. It
   enables foreign keys on every connection.
 - **Audit timestamps:** UTC, with the `UtcDateTime` type. Never use a date and time without a time zone.
+  New rows get both timestamps from `insert_time()`, one instant for each row (Issue #49). To insert several
+  rows, use `session.add_all()` or `session.execute(insert(Model), rows)`, never `insert(Model).values([...])`,
+  which does not support it.
 - **Scheduling:** `scheduled_date` and `scheduled_start_time` are local values in America/Bogota, and
   `estimated_duration` is in minutes, and greater than zero when provided. Do not convert them to UTC.
 - **Constraints:** give check constraints a name, and compare them with the generated migration.
