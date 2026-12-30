@@ -86,8 +86,9 @@ Sprint 1 only covers part of some requirements, so they cannot be reported as co
 
 ### Progress after Sprint 1
 
-Sprint 2 is in progress. Issues #36 and #38 add the end-to-end tests of the web interface, and run them in
-GitHub Actions ([DEC-009](decisions.md#dec-009-end-to-end-testing-approach),
+Sprint 2 was closed on 2026-12-30 ([closure](../PROJECT_STATUS.md#sprint-2-closure)). Issues #36 and #38 add
+the end-to-end tests of the web interface, and run them in GitHub Actions
+([DEC-009](decisions.md#dec-009-end-to-end-testing-approach),
 [DEC-010](decisions.md#dec-010-end-to-end-tests-in-github-actions)).
 
 Issue #41 adds the first part of increment 2: authentication for administrators, with sessions, a sign-in form
@@ -99,7 +100,9 @@ account management or order history. Order history is now part of increment 4.
 
 The rules of account management are approved internally in
 [DEC-013](decisions.md#dec-013-user-account-management). Issue #47 implements them, in the API and in the web
-interface. The state is in [PROJECT_STATUS.md](../PROJECT_STATUS.md).
+interface. Issue #49 corrects the order of the audit timestamps.
+
+FR-011 and FR-016 are still partial: technicians cannot sign in, and the rules are pending customer approval.
 
 ## Implementation sequence
 
@@ -135,7 +138,7 @@ Order history was in increment 2, and is now the first part of increment 4:
 
 - **Limitation:** orders do not store who created them. Until the history exists, this is not known, and
   neither is who continued after a duplicate warning. It cannot be recovered later. Whether these actions must
-  be recorded is open (BQ-07), and should be decided before increment 3.
+  be recorded is open (BQ-07). **The decision is required before increment 3.**
 - **Database:** the `order_history` table already exists. Its valid actions and the content of its values are
   TBD.
 - **Technicians in increment 4:** they have no credentials (DEC-013), and need an approved way to sign in
@@ -158,6 +161,7 @@ None. The decisions for Sprint 1 are [resolved internally](#resolved-internally)
 |---|---|---|
 | MQ-10 | Define what happens when simultaneous operations conflict | [Architecture](architecture.md#data-consistency-and-error-handling) |
 | MQ-11 | Define what "basic" includes for scheduling conflicts, history and order modification | FR-010, FR-012, FR-017 |
+| MQ-13 | Define the maximum length of the text fields. Only usernames and passwords have limits now. When it is needed is TBD. The proposal is before any deployment | FR-001, FR-002, FR-018 |
 
 ### Resolved internally
 

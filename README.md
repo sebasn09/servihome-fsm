@@ -5,7 +5,7 @@
 | **Project ID** | PRJ-001 |
 | **Repository** | `servihome-fsm` |
 | **Developed by** | Peter Lab |
-| **Status** | Sprint 2 in progress: customers and basic service orders can be registered and consulted, and user accounts can be managed, in a local web interface, after signing in as an administrator or administrative operator. It is a prototype, not ready for production |
+| **Status** | Sprint 2 closed on 2026-12-30: customers and basic service orders can be registered and consulted, and user accounts can be managed, in a local web interface, after signing in as an administrator or administrative operator. It is a prototype, not ready for production |
 
 ServiHome FSM is a field service management system. It is based on a **simulated customer
 engagement**, with the goal of building a real, functional software product for learning and

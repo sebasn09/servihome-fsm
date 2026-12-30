@@ -345,6 +345,8 @@ standard JavaScript modules, without a build step.
 
 Known limitations:
 
+- Text has no maximum length, except usernames and passwords. A very long value is accepted
+  ([MQ-13](mvp-scope.md#needed-for-later-increments)).
 - It is a local prototype, only for administrators and administrative operators. See the [security
   limitations](#security-limitations).
 - Values in a form that was not sent are lost when the session ends. Writing in a form does not extend it.
@@ -848,8 +850,7 @@ Before any deployment:
    backups and how long they are kept. Return the same controlled response in every endpoint when the database
    is busy, because now some of them return 500, and review the messages of the web interface.
 7. **Permissions:** get the customer's approval of the permission matrix (OQ-06). Before giving access to
-   technicians, limit it to their own orders. Account deactivation already deletes the sessions, but only
-   exists in the API.
+   technicians, limit it to their own orders. Account deactivation already deletes the sessions.
 8. **Monitoring:** decide which access events are recorded, and how personal data is kept out of the logs.
 9. **Data:** only fictional data is used until the customer approves the system and its privacy conditions
    (NFR-006).
