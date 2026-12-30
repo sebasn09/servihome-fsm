@@ -1,9 +1,29 @@
-# ServiHome FSM
-
-[![CI on main](https://github.com/sebasn09/servihome-fsm/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sebasn09/servihome-fsm/actions/workflows/ci.yml)
-[![Latest tag](https://img.shields.io/github/v/tag/sebasn09/servihome-fsm)](https://github.com/sebasn09/servihome-fsm/tags)
-![Python 3.14](https://img.shields.io/badge/Python-3.14-285B8A?logo=python&logoColor=white)
-![Tested with pytest and Playwright](https://img.shields.io/badge/tested_with-pytest_%2B_Playwright-226D41)
+<div align="center">
+  <img src="docs/images/servihome.png" alt="List of service orders in the portal, in a wide window and in a narrow one" width="100%" />
+  <h1>ServiHome FSM</h1>
+  <p><b>Field Service Management System · Customers, service orders and accounts</b></p>
+  <p>
+    <a href="https://github.com/sebasn09/servihome-fsm/actions/workflows/ci.yml"><img src="https://github.com/sebasn09/servihome-fsm/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI on main" /></a>
+    <a href="https://github.com/sebasn09/servihome-fsm/tags"><img src="https://img.shields.io/github/v/tag/sebasn09/servihome-fsm" alt="Latest tag" /></a>
+  </p>
+  <p>
+    <img src="https://img.shields.io/badge/Python_3.14-3776AB?style=flat&logo=python&logoColor=white" alt="Python 3.14" />
+    <img src="https://img.shields.io/badge/FastAPI-009688?style=flat&logo=fastapi&logoColor=white" alt="FastAPI" />
+    <img src="https://img.shields.io/badge/Pydantic-E92063?style=flat&logo=pydantic&logoColor=white" alt="Pydantic" />
+    <img src="https://img.shields.io/badge/SQLAlchemy-D71F00?style=flat&logo=sqlalchemy&logoColor=white" alt="SQLAlchemy" />
+    <img src="https://img.shields.io/badge/SQLite-0F80CC?style=flat&logo=sqlite&logoColor=white" alt="SQLite" />
+    <br />
+    <img src="https://img.shields.io/badge/JavaScript-B8860B?style=flat&logo=javascript&logoColor=white" alt="JavaScript" />
+    <img src="https://img.shields.io/badge/HTML5-E34F26?style=flat&logo=html5&logoColor=white" alt="HTML5" />
+    <img src="https://img.shields.io/badge/CSS-663399?style=flat&logo=css&logoColor=white" alt="CSS" />
+    <img src="https://img.shields.io/badge/pytest-0A6C91?style=flat&logo=pytest&logoColor=white" alt="pytest" />
+    <img src="https://img.shields.io/badge/Playwright-2EAD33?style=flat&logo=playwright&logoColor=white" alt="Playwright" />
+    <img src="https://img.shields.io/badge/GitHub_Actions-2088FF?style=flat&logo=githubactions&logoColor=white" alt="GitHub Actions" />
+  </p>
+  <p>
+    <b><a href="#getting-started">Run locally</a> · <a href="#architecture">Architecture</a> · <a href="#quality-engineering">Quality engineering</a> · <a href="PROJECT_STATUS.md">Project status</a> · <a href="#documentation">All documents</a></b>
+  </p>
+</div>
 
 ServiHome Field Service Management System is a portfolio project, based on a **simulated** home services
 company. Its office staff use a web portal, in Spanish, to register customers and service orders, and to manage
@@ -12,11 +32,6 @@ accounts. The goal is to build a real, functional product.
 An independent software engineering project led by **Sebastián Patiño**
 ([@sebasn09](https://github.com/sebasn09)), developed with AI-assisted engineering workflows. Project PRJ-001 ·
 [Team](#team)
-
-**[Run locally](#getting-started) · [Architecture](#architecture) · [Quality
-engineering](#quality-engineering) · [Project status](PROJECT_STATUS.md) · [All documents](#documentation)**
-
-![List of service orders in the portal, in a wide window and in a narrow one](docs/images/servihome.png)
 
 ## The problem
 
